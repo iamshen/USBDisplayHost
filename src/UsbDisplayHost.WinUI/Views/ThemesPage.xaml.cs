@@ -32,6 +32,7 @@ public sealed partial class ThemesPage : UserControl
     private readonly Stack<EditorUndo> undo = new();
     private ThemeContent.Scene? scene;
     private ThemeContent.Scene? editorBaseline;
+    private ThemeContent.Scene? requestedScene;
     private GalleryItem? openedItem;
     private int galleryIndex;
     private int elementIndex = -1;
@@ -74,7 +75,11 @@ public sealed partial class ThemesPage : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
-        if (viewModel is not null) { viewModel.PropertyChanged += OnModelChanged; }
+        if (viewModel is { } model)
+        {
+            model.PropertyChanged += OnModelChanged;
+            SynchronizeEditor(model.EditorContent);
+        }
         UpdatePreviewActivity();
     }
 
@@ -90,16 +95,49 @@ public sealed partial class ThemesPage : UserControl
     private void OnModelChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (viewModel is not { } model) { return; }
-        if (args.PropertyName == nameof(ThemePageViewModel.SelectedTemplatePreview)
-            && model.SelectedTemplatePreview is ImageSource image)
+        if (args.PropertyName == nameof(ThemePageViewModel.EditorContent)) { SynchronizeEditor(model.EditorContent); }
+        if (args.PropertyName == nameof(ThemePageViewModel.SelectedTemplatePreview))
         {
-            PreviewImage.Source = image;
+            PreviewImage.Source = model.SelectedTemplatePreview as ImageSource;
         }
         if (args.PropertyName == nameof(ThemePageViewModel.PreviewErrorText) && model.PreviewErrorText.Length > 0)
         {
             PreviewImage.Source = null;
         }
         if (args.PropertyName == nameof(ThemePageViewModel.CanEdit)) { RefreshEditorEnabled(); }
+    }
+
+    private bool SetEditorScene(ThemePageViewModel model, ThemeContent.Scene content)
+    {
+        requestedScene = content;
+        try { return model.SetEditorContent(content) && model.EditorContent == content; }
+        finally { requestedScene = null; }
+    }
+
+    private void SynchronizeEditor(ThemeContent content)
+    {
+        if (scene is null || content == scene || content == requestedScene) { return; }
+
+        PreviewImage.Source = null;
+        undo.Clear();
+        dragPointer = null;
+        dragStart = null;
+        dragMoved = false;
+        PreviewInput.ReleasePointerCaptures();
+        var restored = content as ThemeContent.Scene;
+        scene = editorBaseline = restored;
+        EditStatus.Text = string.Empty;
+        if (restored is null)
+        {
+            openedItem = null;
+            SetEditorVisible(false);
+            return;
+        }
+
+        openedItem = new GalleryItem("当前设备主题", restored, null, null);
+        EditorTitle.Text = openedItem.Name;
+        SelectElement(restored.Elements.IsEmpty ? -1 : 0, rebuild: true);
+        RefreshEditorEnabled();
     }
 
     private void OnPresetTabClick(object sender, RoutedEventArgs args) => ShowPresets();
@@ -270,7 +308,7 @@ public sealed partial class ThemesPage : UserControl
             }
             var next = ThemePresets.ToScene(item.Content);
             PreviewImage.Source = null;
-            if (!model.SetEditorContent(next)) { LibraryStatus.Text = model.ErrorText; return; }
+            if (!SetEditorScene(model, next)) { LibraryStatus.Text = model.ErrorText; return; }
             scene = next;
             editorBaseline = next;
             openedItem = item;

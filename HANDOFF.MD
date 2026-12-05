@@ -17,6 +17,7 @@
 
 ## WinUI Figma 工作区
 
+- 设备恢复配置可能在主题编辑器打开时替换 `EditorContent`。页面需同步元素属性、选中状态与预览，并清除旧主题的撤销和保存目标。回归时用不同主题的两个设备会话，切换后修改一个属性，确认更改以新设备主题为基准；同一页面的普通编辑仍应保留撤销。
 - 维护 Beta 时以 `feature/winui3-beta-candidate` 当前分支为起点，Beta 6 发布入口见 [README](README.md)。原始设计查阅 [五页工作区](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-773)、[主题编辑画板](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-910) 和 [Design Tokens](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-2652)。核对当前实现时，窗口配色和控件资源见 [WinUI Resources](src/UsbDisplayHost.WinUI/Resources/)，设备插图和八款预设缩略图见 [Workspace 素材](src/UsbDisplayHost.WinUI/Assets/Workspace/)。
 - WinUI 构建使用 `./build.ps1 -Action Build -Channel Beta`。历史窗口及交互记录见 [Figma 工作区验收](openspec/changes/archive/2026-11-17-redesign-winui3-figma-workspace/acceptance.md)；真实 USB 和独立 Beta 在线更新仍由 [迁移任务 6.3、6.4](openspec/changes/migrate-winui3-mole-beta/tasks.md) 追踪。
 - WinUI 的 `ContentDialog` 在弹出层可能采用系统浅色，即使窗口根指定了深色。给对话框指定 `RequestedTheme=Dark` 并在暖棕窗口实际打开保存对话框，核对弹出层和窗口使用同套语义资源。

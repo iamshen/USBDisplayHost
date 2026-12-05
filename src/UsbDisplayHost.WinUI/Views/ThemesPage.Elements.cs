@@ -106,7 +106,7 @@ public sealed partial class ThemesPage
     private bool ChangeScene(ThemeContent.Scene updated, int selection, bool recordUndo = true, bool rebuild = false)
     {
         if (viewModel is not { CanEdit: true } model || scene is not { } previous || updated == previous) { return false; }
-        if (!model.SetEditorContent(updated)) { return false; }
+        if (!SetEditorScene(model, updated)) { return false; }
         if (recordUndo) { undo.Push(new EditorUndo(previous, elementIndex)); }
         scene = updated;
         EditStatus.Text = "";
