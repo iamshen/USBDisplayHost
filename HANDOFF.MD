@@ -17,6 +17,8 @@
 
 ## WinUI Figma 工作区
 
+- 维护 Beta 时以 `feature/winui3-beta-candidate` 当前分支为起点，Beta 6 发布入口见 [README](README.md)。原始设计查阅 [五页工作区](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-773)、[主题编辑画板](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-910) 和 [Design Tokens](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-2652)。核对当前实现时，窗口配色和控件资源见 [WinUI Resources](src/UsbDisplayHost.WinUI/Resources/)，设备插图和八款预设缩略图见 [Workspace 素材](src/UsbDisplayHost.WinUI/Assets/Workspace/)。
+- WinUI 构建使用 `./build.ps1 -Action Build -Channel Beta`。历史窗口及交互记录见 [Figma 工作区验收](openspec/changes/archive/2026-11-17-redesign-winui3-figma-workspace/acceptance.md)；真实 USB 和独立 Beta 在线更新仍由 [迁移任务 6.3、6.4](openspec/changes/migrate-winui3-mole-beta/tasks.md) 追踪。
 - WinUI 的 `ContentDialog` 在弹出层可能采用系统浅色，即使窗口根指定了深色。给对话框指定 `RequestedTheme=Dark` 并在暖棕窗口实际打开保存对话框，核对弹出层和窗口使用同套语义资源。
 - WinUI `--ui-only` 默认每次启动创建临时数据根。跨进程验证外观与主题回读时，在两个启动命令中设置相同的 `USB_DISPLAY_HOST_UI_ONLY_DATA_ROOT`，指向本机忽略的验收目录，先确认前一进程已退出。构建、入口版本、预览修订与窗口证据见本轮 OpenSpec 验收记录。
 - 预设缩略图含设计演示值。设备 JPEG 和本地预览使用独立的背景、元素和时间／监测快照。加入组合主题类型时，设备恢复、编辑、应用候选、活动帧、本地主题库与清理引用清单均须识别同一素材标识。回归需核对导入图片、旧配置和含图片主题的回读。
