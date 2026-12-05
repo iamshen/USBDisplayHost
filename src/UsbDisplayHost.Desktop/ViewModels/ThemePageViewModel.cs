@@ -148,7 +148,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
             ? matched : null;
         var output = capabilities is not null
             ? (capabilities.Width, capabilities.Height, capabilities.MaximumFrameBytes)
-            : state.Connection == ConnectionState.Recovering && state.DeviceKey is not null && state.DeviceKey == previewDevice
+            : state.Connection != ConnectionState.Disconnected && state.DeviceKey is not null && state.DeviceKey == previewDevice
                 ? previewOutput
                 : (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes);
         previewDevice = state.DeviceKey;
