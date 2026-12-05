@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UsbDisplayHost.Core.Configuration;
+using UsbDisplayHost.Core.Devices;
 using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Operations;
 using UsbDisplayHost.Core.Themes;
@@ -23,6 +24,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
     private readonly CancellationTokenSource lifetime = new();
     private Task? initialization;
     private ThemeDraft draft = new(null, 0, ThemeContent.Default);
+    private DeviceKey? previewDevice;
     private (int Width, int Height, int MaximumFrameBytes) previewOutput =
         (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes);
     private string? assetId;
@@ -119,7 +121,9 @@ public sealed partial class ThemePageViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) { Report(exception, "ThemeDraftDefaults"); }
     }
-    public double PreviewAspectRatio => (double)previewOutput.Width / previewOutput.Height;
+    public int PreviewWidth => previewOutput.Width;
+    public int PreviewHeight => previewOutput.Height;
+    public double PreviewAspectRatio => (double)PreviewWidth / PreviewHeight;
     public string ApplyLabel => IsApplying ? "正在应用" : "应用到设备";
     public bool UseDeviceApplication
     {
@@ -142,9 +146,12 @@ public sealed partial class ThemePageViewModel : ObservableObject
         var state = coordinator.Current;
         var capabilities = state.Connection == ConnectionState.Ready && state.Capabilities is { IsProtocolMatched: true } matched
             ? matched : null;
-        var output = capabilities is null
-            ? (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes)
-            : (capabilities.Width, capabilities.Height, capabilities.MaximumFrameBytes);
+        var output = capabilities is not null
+            ? (capabilities.Width, capabilities.Height, capabilities.MaximumFrameBytes)
+            : state.Connection == ConnectionState.Recovering && state.DeviceKey is not null && state.DeviceKey == previewDevice
+                ? previewOutput
+                : (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes);
+        previewDevice = state.DeviceKey;
         if (output != previewOutput)
         {
             previewOutput = output;

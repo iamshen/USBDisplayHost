@@ -62,6 +62,7 @@ public sealed partial class ThemesPage : UserControl
         library = profiles;
         reporter = errors;
         DataContext = model;
+        UpdatePreviewSize(model);
         if (IsLoaded) { model.PropertyChanged += OnModelChanged; }
         ShowPresets();
     }
@@ -78,6 +79,7 @@ public sealed partial class ThemesPage : UserControl
         if (viewModel is { } model)
         {
             model.PropertyChanged += OnModelChanged;
+            UpdatePreviewSize(model);
             SynchronizeEditor(model.EditorContent);
         }
         UpdatePreviewActivity();
@@ -95,6 +97,11 @@ public sealed partial class ThemesPage : UserControl
     private void OnModelChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (viewModel is not { } model) { return; }
+        if (args.PropertyName == nameof(ThemePageViewModel.PreviewAspectRatio))
+        {
+            PreviewImage.Source = null;
+            UpdatePreviewSize(model);
+        }
         if (args.PropertyName == nameof(ThemePageViewModel.EditorContent)) { SynchronizeEditor(model.EditorContent); }
         if (args.PropertyName == nameof(ThemePageViewModel.SelectedTemplatePreview)
             && model.SelectedTemplatePreview is ImageSource image)
@@ -106,6 +113,14 @@ public sealed partial class ThemesPage : UserControl
             PreviewImage.Source = null;
         }
         if (args.PropertyName == nameof(ThemePageViewModel.CanEdit)) { RefreshEditorEnabled(); }
+    }
+
+    private void UpdatePreviewSize(ThemePageViewModel model)
+    {
+        FrameSurface.Width = model.PreviewWidth;
+        FrameSurface.Height = model.PreviewHeight;
+        FrameViewport.MaxHeight = model.PreviewAspectRatio < 1 ? 360 : double.PositiveInfinity;
+        PreviewResolution.Text = $"{model.PreviewWidth} × {model.PreviewHeight}";
     }
 
     private bool SetEditorScene(ThemePageViewModel model, ThemeContent.Scene content)
