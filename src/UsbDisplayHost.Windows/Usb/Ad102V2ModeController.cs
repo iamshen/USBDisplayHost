@@ -3,6 +3,7 @@ using UsbDisplayHost.Core.Devices;
 using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Operations;
 using UsbDisplayHost.Core.Sessions;
+using UsbDisplayHost.Core.Transport;
 
 namespace UsbDisplayHost.Windows.Usb;
 
@@ -30,7 +31,7 @@ public sealed class Ad102V2ModeController : IAsyncDisposable
         TaskCompletionSource<Ad102V2Status> reply;
         lock (sync)
         {
-            if (session.Codec.Feature.DeclaredCapabilities != 0x15F || retired || executing || statusUnconfirmed
+            if (!Ad102V2SourceProtocol.SupportsCapabilities(session.Codec.Feature.DeclaredCapabilities) || retired || executing || statusUnconfirmed
                 || statusQuery is not null || ledger.Pending is not null || !session.IsCurrent)
             { return Failure<Ad102V2Status>("V2StatusBusy", "原控制请求尚未结束或状态查询未确认"); }
             statusQuery = reply = new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -48,8 +48,8 @@ internal static class Ad102V2ModeTargetVerifier
             }
             else
             {
-                if (request.OriginalMode != DeviceMode.Theme || actual.Capabilities.Width != 1920
-                    || actual.Capabilities.Height != 1080)
+                if (request.OriginalMode != DeviceMode.Theme
+                    || !Ad102V2SourceProtocol.SupportsThemeSize(actual.Capabilities.Width, actual.Capabilities.Height))
                 { return Unknown("V2OriginalThemeUnverified", "原主题模式的实际尺寸和能力尚未核实"); }
                 var probe = evidence.Initialization;
                 if (probe is not null && (probe.Context != context || probe.PowerIntent != request.PowerIntent
@@ -112,7 +112,7 @@ internal static class Ad102V2ModeTargetVerifier
             else
             {
                 var initialized = evidence.Initialization;
-                if (actual.Capabilities.Width != 1920 || actual.Capabilities.Height != 1080)
+                if (!Ad102V2SourceProtocol.SupportsThemeSize(actual.Capabilities.Width, actual.Capabilities.Height))
                 { return Unknown("V2ThemeInitializationUnverified", "主题目标尚未完成同一会话的尺寸和初始化核验"); }
                 if (request.PowerIntent == PowerState.Off)
                 {
@@ -151,7 +151,7 @@ internal static class Ad102V2ModeTargetVerifier
         var context = evidence.Context;
         return frame.Context == new FrameContext(context.DeviceKey, context.SessionGeneration, context.OperationId, context.ContentRevision)
             && frame.Context == receipt.Context && frame.Purpose == FramePurpose.Active
-            && frame.Width == 1920 && frame.Height == 1080 && !frame.Jpeg.IsDefaultOrEmpty
+            && frame.Width == capabilities.Width && frame.Height == capabilities.Height && !frame.Jpeg.IsDefaultOrEmpty
             && frame.Jpeg.Length <= capabilities.MaximumFrameBytes && frame.FrameNumber > 0
             && receipt.FrameNumber == frame.FrameNumber && receipt.JpegBytes == frame.Jpeg.Length
             && receipt.PacketCount > 0 && receipt.PacketCount <= frame.Jpeg.Length

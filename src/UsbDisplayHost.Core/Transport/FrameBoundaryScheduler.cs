@@ -125,8 +125,8 @@ public sealed class FrameBoundaryScheduler : IAsyncDisposable
             if (frame.Purpose != FramePurpose.Active || frame.Context.DeviceKey != executor.DeviceKey
                 || frame.Context.SessionGeneration != executor.SessionGeneration || executor.SessionGeneration <= 0
                 || frame.Context.OperationId == Guid.Empty || frame.Context.ContentRevision < 0 || frame.FrameNumber < 0
-                || frame.Width != 1920 || frame.Height != 1080 || frame.Jpeg.IsDefaultOrEmpty
-                || frame.Jpeg.Length > FrameFragmentPlan.MaximumFrameBytes)
+                || frame.Width != executor.Capabilities.Width || frame.Height != executor.Capabilities.Height
+                || frame.Jpeg.IsDefaultOrEmpty || frame.Jpeg.Length > executor.Capabilities.MaximumFrameBytes)
             {
                 return RejectFrame("InvalidQueuedFrame", "帧内容或会话字段无效");
             }

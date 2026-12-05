@@ -16,24 +16,34 @@ public static class Ad102V2SourceProtocol
     public const string F101FirmwareIdentity = "F101 V2 ht093skq 600x1600";
     public const string F101Evidence = "F101:usb_v2.c/usb_display.c/device_config.h;caps=0x14F";
 
+    private const uint F101Capabilities = 0x14F;
+    private const int F101Width = 600;
+    private const int F101Height = 1600;
+
+    public static bool SupportsCapabilities(uint declaredCapabilities) =>
+        declaredCapabilities is 0x15F or F101Capabilities;
+
+    public static bool SupportsThemeSize(int width, int height) =>
+        (width, height) is (Width, Height) or (F101Width, F101Height);
+
     public static OperationResult<DeviceCapabilities> CreateCapabilities(Ad102V2Feature feature)
     {
-        if (feature.DeclaredCapabilities is not (0x15F or 0x14F) || feature.MaintenanceBusy
+        if (!SupportsCapabilities(feature.DeclaredCapabilities) || feature.MaintenanceBusy
             || feature.CurrentMode != feature.TargetMode || feature.CurrentMode is not (Ad102V2Mode.Theme or Ad102V2Mode.Screen))
         { return new OperationResult<DeviceCapabilities>.Failure(AppError.Create("SourceProtocolMismatch",
             "设备协议声明与当前源码基线不匹配或设备正在切换／维护", "核对固件后重新连接")); }
         DeviceCommand[] commands = feature.CurrentMode == Ad102V2Mode.Theme
             ? [DeviceCommand.QueryState, DeviceCommand.SwitchMode, DeviceCommand.SetBrightness, DeviceCommand.SetPower]
             : [DeviceCommand.QueryState, DeviceCommand.SwitchMode];
-        bool f101 = feature.DeclaredCapabilities == 0x14F;
-        return DeviceCapabilities.Create(2, f101 ? 600 : Width, f101 ? 1600 : Height,
+        bool f101 = feature.DeclaredCapabilities == F101Capabilities;
+        return DeviceCapabilities.Create(2, f101 ? F101Width : Width, f101 ? F101Height : Height,
             f101 ? 350 * 1024 : 1_048_576, 245_760,
             f101 ? F101FirmwareIdentity : FirmwareIdentity,
             f101 ? F101Evidence : Evidence, CapabilityEvidence.SourceMatched, commands, false);
     }
 
     public static OperationResult<FirmwareJpegProfile> CreateJpegProfile(Ad102V2Feature feature) =>
-        feature.DeclaredCapabilities == 0x14F
+        feature.DeclaredCapabilities == F101Capabilities
             ? FirmwareJpegProfile.Create(F101FirmwareIdentity, F101Evidence,
                 [new(0xC0, 8, [new(1, 2, 2), new(2, 1, 1), new(3, 1, 1)]),
                  new(0xC0, 8, [new(1, 1, 1), new(2, 1, 1), new(3, 1, 1)])])

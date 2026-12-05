@@ -903,7 +903,7 @@ public sealed partial class DeviceCoordinator : IAsyncDisposable
             || observation.Capabilities is not { IsProtocolMatched: true } || !observation.DriverVerified
             || !Enum.IsDefined(observation.Mode) || observation.Mode == DeviceMode.Unknown || !Enum.IsDefined(observation.Power)
             || !Enum.IsDefined(observation.Streaming) || observation.ObservedBrightness is < 0 or > 100
-            || observation.Mode == DeviceMode.Theme && (observation.Capabilities.Width != 1920 || observation.Capabilities.Height != 1080)
+            || observation.Mode == DeviceMode.Theme && !Ad102V2SourceProtocol.SupportsThemeSize(observation.Capabilities.Width, observation.Capabilities.Height)
             || observation.Mode == DeviceMode.SecondaryDisplay && (observation.Streaming != StreamingState.Stopped
                 || !observation.SecondaryDisplayPathVerified && observation.Capabilities.Evidence != CapabilityEvidence.SourceMatched)
             || observation.Streaming == StreamingState.Running && observation.Power != PowerState.On)
