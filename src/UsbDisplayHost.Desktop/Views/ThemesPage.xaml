@@ -78,7 +78,7 @@
                         <Border x:Name="PreviewFrame" Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" HorizontalAlignment="Left">
                             <Image Source="{Binding PreviewImage}" Stretch="Uniform" AutomationProperties.Name="主题画面预览" />
                         </Border>
-                        <TextBlock Text="本地预览 · 应用后发送到设备" FontSize="13" TextAlignment="Center" Style="{DynamicResource AuxiliaryTextStyle}" Margin="0,12,0,0"
+                        <TextBlock Text="本地预览 · 应用后发送到设备" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Style="{DynamicResource AuxiliaryTextStyle}" Margin="0,12,0,0"
                                    Width="{Binding ActualWidth, ElementName=PreviewFrame}" HorizontalAlignment="Left" />
                         <controls:InlineMessage Message="{Binding PreviewErrorText}" Margin="0,12,0,0" />
                         <Button Content="重试预览" Command="{Binding RetryPreviewCommand}" HorizontalAlignment="Left" Margin="0,8,0,0">
