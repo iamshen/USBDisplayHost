@@ -76,11 +76,7 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <StackPanel x:Name="PreviewPanel" Margin="0,0,24,0">
                         <Border x:Name="PreviewFrame" Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" HorizontalAlignment="Left">
-                            <Viewbox x:Name="PreviewViewport" Stretch="Uniform">
-                                <Border Width="640" Height="360" Background="{DynamicResource CanvasBrush}" ClipToBounds="True">
-                                    <Image Source="{Binding PreviewImage}" Stretch="Uniform" AutomationProperties.Name="主题画面预览" />
-                                </Border>
-                            </Viewbox>
+                            <Image Source="{Binding PreviewImage}" Stretch="Uniform" AutomationProperties.Name="主题画面预览" />
                         </Border>
                         <TextBlock Text="本地预览 · 应用后发送到设备" FontSize="13" TextAlignment="Center" Style="{DynamicResource AuxiliaryTextStyle}" Margin="0,12,0,0"
                                    Width="{Binding ActualWidth, ElementName=PreviewFrame}" HorizontalAlignment="Left" />
