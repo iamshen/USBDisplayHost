@@ -48,10 +48,10 @@ public sealed class WpfFrameRenderer : IFrameRenderer
         }
 
         BitmapSource? image = null;
-        if (request.Content is ThemeContent.Image { AssetId: not null } picture)
+        if (request.Content.GetImageAssetId() is { } assetId)
         {
             // 等待只发生在专用 STA 工作线程，不占用管理窗口 Dispatcher。
-            var sourceResult = assets.OpenReadAsync(picture.AssetId, cancellationToken).GetAwaiter().GetResult();
+            var sourceResult = assets.OpenReadAsync(assetId, cancellationToken).GetAwaiter().GetResult();
             if (sourceResult is OperationResult<Stream>.Failure missing)
             {
                 return new OperationResult<EncodedFrame>.Failure(missing.Error);
@@ -100,11 +100,15 @@ public sealed class WpfFrameRenderer : IFrameRenderer
             var encoder = new JpegBitmapEncoder { QualityLevel = quality };
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
             try { encoder.Save(output); }
-            catch (Exception exception) when (exception is not OutOfMemoryException && output.HasExceededLimit) { continue; }
             catch (Exception exception) when (exception is not OutOfMemoryException && cancellationToken.IsCancellationRequested)
             {
                 throw new OperationCanceledException(cancellationToken);
             }
+            catch (Exception exception) when (exception is not OutOfMemoryException && output.HasExceededLimit) { continue; }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            // WIC 可能在流拒绝超限写入后正常返回，仍应继续尝试较低画质。
+            if (output.HasExceededLimit) { continue; }
             return new OperationResult<EncodedFrame>.Success(new EncodedFrame(
                 ImmutableArray.CreateRange(output.ToArray()), request.Width, request.Height,
                 timeProvider.GetTimestamp(), request.Context, request.FrameNumber, request.Purpose));
