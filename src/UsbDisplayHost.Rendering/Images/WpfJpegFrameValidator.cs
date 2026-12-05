@@ -31,7 +31,7 @@ public sealed class WpfJpegFrameValidator(IErrorReporter errorReporter) : IJpegF
                 || frame.Context.ContentRevision < 0 || frame.FrameNumber < 0
                 || frame.Jpeg.IsDefaultOrEmpty || frame.Jpeg.Length > Math.Min(1_048_576, capabilities.MaximumFrameBytes)
                 || frame.Width != capabilities.Width || frame.Height != capabilities.Height
-                || frame.Width != 1920 || frame.Height != 1080)
+                || !Ad102V2SourceProtocol.SupportsThemeSize(frame.Width, frame.Height))
             {
                 return Reject("InvalidDeviceFrame", "设备帧、尺寸或会话字段无效");
             }

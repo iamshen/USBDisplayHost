@@ -79,7 +79,7 @@
                             </Button>
                             <Button x:Name="UndoButton" Grid.Column="2" Content="↶  撤销" Style="{StaticResource WorkspaceGhostButton}"
                                     IsEnabled="False" Click="OnUndoClick" />
-                            <TextBlock Grid.Column="3" Text="1920 × 1080" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            <TextBlock x:Name="PreviewResolution" Grid.Column="3" Text="1920 × 1080" HorizontalAlignment="Right" VerticalAlignment="Center"
                                        FontFamily="Consolas" FontSize="12" Foreground="{ThemeResource WorkspaceTextSecondaryBrush}" />
                         </Grid>
                         <Border CornerRadius="12" BorderBrush="{ThemeResource WorkspaceDividerBrush}" BorderThickness="1"
@@ -90,11 +90,15 @@
                                             PointerPressed="OnCanvasPressed" PointerMoved="OnCanvasMoved"
                                             PointerReleased="OnCanvasReleased" PointerCaptureLost="OnCanvasCaptureLost"
                                             KeyDown="OnCanvasKeyDown">
-                                <Viewbox Stretch="Uniform">
-                                    <Grid x:Name="SceneSurface" Width="1920" Height="1080" Background="Transparent">
+                                <Viewbox x:Name="FrameViewport" Stretch="Uniform">
+                                    <Grid x:Name="FrameSurface" Width="1920" Height="1080" Background="Transparent">
                                         <Image x:Name="PreviewImage" Stretch="Fill" IsHitTestVisible="False"
                                                AutomationProperties.AccessibilityView="Raw" />
-                                        <Canvas x:Name="SelectionOverlay" IsHitTestVisible="False" />
+                                        <Viewbox Stretch="Uniform" IsHitTestVisible="False">
+                                            <Grid x:Name="SceneSurface" Width="1920" Height="1080">
+                                                <Canvas x:Name="SelectionOverlay" />
+                                            </Grid>
+                                        </Viewbox>
                                     </Grid>
                                 </Viewbox>
                             </ContentControl>

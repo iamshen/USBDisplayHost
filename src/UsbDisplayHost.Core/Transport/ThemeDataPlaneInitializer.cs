@@ -29,7 +29,7 @@ public sealed class ThemeDataPlaneInitializer(IDisplayTransport transport, Devic
             if (ioUnconfirmed || context.DeviceKey is null || context.SessionGeneration <= 0
                 || context.OperationId == Guid.Empty || context.ContentRevision < 0
                 || powerIntent is not (PowerState.On or PowerState.Off) || brightness is < 0 or > 100
-                || !capabilities.IsProtocolMatched || capabilities.Width != 1920 || capabilities.Height != 1080
+                || !capabilities.IsProtocolMatched || !Ad102V2SourceProtocol.SupportsThemeSize(capabilities.Width, capabilities.Height)
                 || !StringComparer.Ordinal.Equals(capabilities.FirmwareVersion, contract.FirmwareVersion) || !isCurrent(context))
             {
                 return Failure("ThemeInitializationUnavailable", "会话、能力或冻结契约无效，未开始初始化");

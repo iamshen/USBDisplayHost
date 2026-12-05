@@ -108,7 +108,7 @@ public sealed partial class FrameTransferExecutor
         if (!Matches(frame.Context) || !capabilities.IsProtocolMatched || limits.MaximumPacketBytes <= 0
             || !StringComparer.Ordinal.Equals(profile.FirmwareVersion, capabilities.FirmwareVersion)
             || frame.Purpose != FramePurpose.Active || frame.FrameNumber < 0
-            || frame.Width != 1920 || frame.Height != 1080 || frame.Width != capabilities.Width || frame.Height != capabilities.Height
+            || !Ad102V2SourceProtocol.SupportsThemeSize(frame.Width, frame.Height) || frame.Width != capabilities.Width || frame.Height != capabilities.Height
             || frame.Jpeg.IsDefaultOrEmpty || frame.Jpeg.Length > Math.Min(FrameFragmentPlan.MaximumFrameBytes, capabilities.MaximumFrameBytes))
         {
             return Failed<Unit>("FrameSessionMismatch", "设备帧与当前已验证会话不匹配");

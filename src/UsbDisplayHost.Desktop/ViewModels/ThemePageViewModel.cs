@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UsbDisplayHost.Core.Configuration;
+using UsbDisplayHost.Core.Devices;
 using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Operations;
 using UsbDisplayHost.Core.Themes;
@@ -23,6 +24,9 @@ public sealed partial class ThemePageViewModel : ObservableObject
     private readonly CancellationTokenSource lifetime = new();
     private Task? initialization;
     private ThemeDraft draft = new(null, 0, ThemeContent.Default);
+    private DeviceKey? previewDevice;
+    private (int Width, int Height, int MaximumFrameBytes) previewOutput =
+        (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes);
     private string? assetId;
     private long revision;
     private ThemeContent appliedContent = ThemeContent.Default;
@@ -117,6 +121,9 @@ public sealed partial class ThemePageViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) { Report(exception, "ThemeDraftDefaults"); }
     }
+    public int PreviewWidth => previewOutput.Width;
+    public int PreviewHeight => previewOutput.Height;
+    public double PreviewAspectRatio => (double)PreviewWidth / PreviewHeight;
     public string ApplyLabel => IsApplying ? "正在应用" : "应用到设备";
     public bool UseDeviceApplication
     {
@@ -136,6 +143,26 @@ public sealed partial class ThemePageViewModel : ObservableObject
         && sessions.PendingSave is { CanVerifyProfile: true } pending && pending.RetryId == id && !sessions.IsBusy;
     public void RefreshDeviceActions()
     {
+        var state = coordinator.Current;
+        var capabilities = state.Connection == ConnectionState.Ready && state.Capabilities is { IsProtocolMatched: true } matched
+            ? matched : null;
+        var output = capabilities is not null
+            ? (capabilities.Width, capabilities.Height, capabilities.MaximumFrameBytes)
+            : state.Connection != ConnectionState.Disconnected && state.DeviceKey is not null && state.DeviceKey == previewDevice
+                ? previewOutput
+                : (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes);
+        previewDevice = state.DeviceKey;
+        if (output != previewOutput)
+        {
+            previewOutput = output;
+            PreviewImage = null;
+            SelectedTemplatePreview = null;
+            ImageTemplatePreview = null;
+            imageTemplatePreviewContent = null;
+            PreviewErrorText = string.Empty;
+            preview.SetOutputSize(output.Item1, output.Item2, output.Item3);
+            OnPropertyChanged(nameof(PreviewAspectRatio));
+        }
         SynchronizeActiveContent();
         OnPropertyChanged(nameof(SessionDeviceText));
         OnPropertyChanged(nameof(EditorStatus));

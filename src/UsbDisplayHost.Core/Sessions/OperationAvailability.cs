@@ -1,5 +1,6 @@
 using UsbDisplayHost.Core.Devices;
 using UsbDisplayHost.Core.Operations;
+using UsbDisplayHost.Core.Transport;
 
 namespace UsbDisplayHost.Core.Sessions;
 
@@ -52,7 +53,7 @@ public static class OperationAvailability
             DeviceAction.ApplyContent or DeviceAction.ApplySettings when snapshot.Mode != DeviceMode.Theme
                 || snapshot.Power != PowerState.On || snapshot.Streaming is StreamingState.Paused or StreamingState.Faulted =>
                 Reject("ThemeUnavailable", "设备当前不能应用主题", "请先进入主题模式并唤醒、恢复推流，或保存草稿"),
-            DeviceAction.ApplyContent or DeviceAction.ApplySettings when capabilities.Width != 1920 || capabilities.Height != 1080 =>
+            DeviceAction.ApplyContent or DeviceAction.ApplySettings when !Ad102V2SourceProtocol.SupportsThemeSize(capabilities.Width, capabilities.Height) =>
                 Reject("ResolutionMismatch", "设备分辨率与兼容基线不一致", "请核对样机描述符，不能自动改分辨率"),
             DeviceAction.ApplyContent or DeviceAction.ApplySettings => new OperationResult<Unit>.Success(default),
             DeviceAction.Pause when snapshot.Mode == DeviceMode.Theme && snapshot.Streaming == StreamingState.Running =>

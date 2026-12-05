@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows.Controls;
 using System.Windows;
 using System.Windows.Input;
@@ -26,9 +27,11 @@ public partial class ThemesPage : Page
     {
         try
         {
+            viewModel.PropertyChanged += OnViewModelPropertyChanged;
             viewModel.SetPageVisible(true);
             await viewModel.InitializeAsync();
             viewModel.RefreshDeviceActions();
+            UpdateResponsiveLayout();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -37,7 +40,16 @@ public partial class ThemesPage : Page
         }
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e) => viewModel.SetPageVisible(false);
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        viewModel.SetPageVisible(false);
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ThemePageViewModel.PreviewAspectRatio)) { UpdateResponsiveLayout(); }
+    }
     private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => viewModel.SetPageVisible(IsVisible);
 
     private void OnContentSizeChanged(object sender, SizeChangedEventArgs e) => UpdateResponsiveLayout();
@@ -82,11 +94,13 @@ public partial class ThemesPage : Page
             double availableHeight = EditorViewport.ActualHeight - 84;
             previewHeight = Math.Clamp(availableHeight * 0.75, 180, stacked ? 240 : 360);
         }
-        double frameWidth = Math.Min(previewWidth, previewHeight * 16 / 9);
+        double aspectRatio = viewModel.PreviewAspectRatio;
+        double frameWidth = Math.Min(previewWidth, previewHeight * aspectRatio);
         PreviewFrame.Width = frameWidth;
-        PreviewFrame.Height = frameWidth * 9 / 16;
-        TemplateSelector.MaxWidth = frameWidth + 12;
-        TemplateSelector.Width = frameWidth + 12;
+        PreviewFrame.Height = frameWidth / aspectRatio;
+        double templateWidth = Math.Min(previewWidth, previewHeight * 16 / 9) + 12;
+        TemplateSelector.MaxWidth = templateWidth;
+        TemplateSelector.Width = templateWidth;
     }
 
     private void OnActionBarSizeChanged(object sender, SizeChangedEventArgs e)

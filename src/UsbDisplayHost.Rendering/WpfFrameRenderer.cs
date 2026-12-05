@@ -7,6 +7,7 @@ using UsbDisplayHost.Core.Configuration;
 using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Operations;
 using UsbDisplayHost.Core.Themes;
+using UsbDisplayHost.Core.Transport;
 using UsbDisplayHost.Rendering.Encoding;
 using UsbDisplayHost.Rendering.Images;
 using UsbDisplayHost.Rendering.Scenes;
@@ -38,7 +39,7 @@ public sealed class WpfFrameRenderer : IFrameRenderer
             || request.MaximumFrameBytes is < 1 or > 1_048_576 || request.FrameNumber < 0
             || request.Context.ContentRevision < 0 || request.Context.OperationId == Guid.Empty
             || (request.Purpose == FramePurpose.Active && (request.Context.DeviceKey is null
-                || request.Context.SessionGeneration <= 0 || request.Width != 1920 || request.Height != 1080)))
+                || request.Context.SessionGeneration <= 0 || !Ad102V2SourceProtocol.SupportsThemeSize(request.Width, request.Height))))
         {
             return Invalid("渲染尺寸、限额或会话信息无效");
         }
