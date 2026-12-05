@@ -1,4 +1,3 @@
-using System.Windows.Threading;
 using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Operations;
 using UsbDisplayHost.Core.Devices;
@@ -9,8 +8,8 @@ using UsbDisplayHost.Windows.Usb;
 namespace UsbDisplayHost.Desktop.Services;
 
 // 工作区拥有可选发现生命周期；未附加时不创建监视器或执行原生调用。
-public sealed class DeviceDiscoveryLifetime(Dispatcher dispatcher, DevicesPageViewModel devices,
-    DeviceCoordinator coordinator, DeviceSessionLifetime deviceSessions, IErrorReporter reporter)
+public sealed class DeviceDiscoveryLifetime(IUiDispatcher dispatcher, DevicesPageViewModel devices,
+    DeviceCoordinator coordinator, DeviceSessionLifetime deviceSessions, IErrorReporter reporter, bool exclusiveAccess = false)
 {
     private readonly object sync = new();
     private WindowsDeviceDiscoverySession? session;
@@ -38,7 +37,8 @@ public sealed class DeviceDiscoveryLifetime(Dispatcher dispatcher, DevicesPageVi
             if (closed is not OperationResult<Unit>.Success) { return closed; }
             discoveryOwner = null;
         }
-        var created = await WindowsDeviceDiscoveryFactory.CreateAsync(Ad102V2DiscoveryConfiguration.ReadInstalledBindings(), reporter, token);
+        var created = await WindowsDeviceDiscoveryFactory.CreateAsync(
+            Ad102V2DiscoveryConfiguration.ReadInstalledBindings(), reporter, exclusiveAccess, token);
         if (created is not OperationResult<WindowsDeviceDiscovery>.Success discovery)
         { return Ad102V2DeviceSession.Convert<Unit, WindowsDeviceDiscovery>(created); }
         discoveryOwner = discovery.Value;
@@ -47,7 +47,7 @@ public sealed class DeviceDiscoveryLifetime(Dispatcher dispatcher, DevicesPageVi
 
     public OperationResult<Unit> Attach(WindowsDeviceDiscovery value)
     {
-        if (!dispatcher.CheckAccess())
+        if (!dispatcher.HasThreadAccess)
         { return new OperationResult<Unit>.Failure(AppError.Create("DiscoveryAttachRequiresUiThread",
             "发现列表需在界面线程附加", "请通过工作区界面线程附加，调用方继续持有发现生命周期")); }
         lock (sync)
@@ -95,13 +95,13 @@ public sealed class DeviceDiscoveryLifetime(Dispatcher dispatcher, DevicesPageVi
     }
     public void RequestReconnect(DeviceKey key, long generation)
     {
-        if (closing is not null || dispatcher.HasShutdownStarted) { return; }
-        dispatcher.BeginInvoke(new Action(() =>
+        if (closing is not null) { return; }
+        dispatcher.TryEnqueue(() =>
         {
             if (closing is null && coordinator.Current.DeviceKey == key
                 && coordinator.Current.Connection is ConnectionState.Disconnected or ConnectionState.Faulted)
             { _ = devices.ReconnectProtocolAsync(key, generation); }
-        }));
+        });
     }
     public void SetVisible(bool value)
     { devices.SetPreviewWindowVisible(value); lock (sync) { visible = value; presenter?.SetVisible(value); } }

@@ -42,6 +42,8 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
     [ObservableProperty] private bool automaticallyCheckUpdates = true;
     [ObservableProperty] private bool closeToTray = true;
     [ObservableProperty] private NavigationLayout navigationLayout;
+    [ObservableProperty] private ApplicationAppearance appearance;
+    partial void OnAppearanceChanged(ApplicationAppearance value) => Edited();
     public bool IsTopNavigation
     {
         get => NavigationLayout == NavigationLayout.Top;
@@ -237,6 +239,7 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
             OperationResult<StartupRegistrationState>.Success { Value.IsManaged: false } => "自启注册：同名启动项与当前应用不匹配",
             OperationResult<StartupRegistrationState>.Success success =>
                 $"自启注册：{(success.Value.IsEnabled ? "已启用" : "未启用")}{(success.Value.IsEnabled == service.Current.StartWithWindows ? "" : "（与已保存设置不一致）")}",
+            OperationResult<StartupRegistrationState>.Failure { Error.Code: "UiOnlyStartupDisabled" } => "无设备模式跳过 Windows 自启",
             OperationResult<StartupRegistrationState>.Failure failure => $"自启注册：读取未完成。错误编号：{failure.Error.ErrorId}",
             OperationResult<StartupRegistrationState>.Unknown unknown => $"自启注册：待确认。错误编号：{unknown.Error.ErrorId}",
             _ => "自启注册：读取已取消"
@@ -244,9 +247,10 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
     }
 
     private ApplicationSettingsEdit Capture() => new(StartWithWindows, SwitchToThemeOnStartup,
-        SwitchToSecondaryOnExit, AutomaticallyCheckUpdates, CloseToTray, NavigationLayout);
+        SwitchToSecondaryOnExit, AutomaticallyCheckUpdates, CloseToTray, NavigationLayout, Appearance);
     private static ApplicationSettingsEdit ToEdit(ApplicationSettings settings) => new(settings.StartWithWindows,
-        settings.SwitchToThemeOnStartup, settings.SwitchToSecondaryOnExit, settings.AutomaticallyCheckUpdates, settings.CloseToTray, settings.NavigationLayout);
+        settings.SwitchToThemeOnStartup, settings.SwitchToSecondaryOnExit, settings.AutomaticallyCheckUpdates,
+        settings.CloseToTray, settings.NavigationLayout, settings.Appearance);
     private void Restore(ApplicationSettingsEdit edit)
     {
         restoring = true;
@@ -258,6 +262,7 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
             AutomaticallyCheckUpdates = edit.AutomaticallyCheckUpdates;
             CloseToTray = edit.CloseToTray;
             NavigationLayout = edit.NavigationLayout;
+            Appearance = edit.Appearance;
         }
         finally { restoring = false; }
     }
