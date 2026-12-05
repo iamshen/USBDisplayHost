@@ -96,9 +96,10 @@ public sealed partial class ThemesPage : UserControl
     {
         if (viewModel is not { } model) { return; }
         if (args.PropertyName == nameof(ThemePageViewModel.EditorContent)) { SynchronizeEditor(model.EditorContent); }
-        if (args.PropertyName == nameof(ThemePageViewModel.SelectedTemplatePreview))
+        if (args.PropertyName == nameof(ThemePageViewModel.SelectedTemplatePreview)
+            && model.SelectedTemplatePreview is ImageSource image)
         {
-            PreviewImage.Source = model.SelectedTemplatePreview as ImageSource;
+            PreviewImage.Source = image;
         }
         if (args.PropertyName == nameof(ThemePageViewModel.PreviewErrorText) && model.PreviewErrorText.Length > 0)
         {
