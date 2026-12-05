@@ -25,6 +25,8 @@ public sealed partial class ThemePageViewModel : ObservableObject
     private readonly CancellationTokenSource lifetime = new();
     private Task? initialization;
     private ThemeDraft draft = new(null, 0, ThemeContent.Default);
+    private (int Width, int Height, int MaximumFrameBytes) previewOutput =
+        (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes);
     private string? assetId;
     private long revision;
     private ThemeContent appliedContent = ThemeContent.Default;
@@ -115,6 +117,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) { Report(exception, "ThemeDraftDefaults"); }
     }
+    public double PreviewAspectRatio => (double)previewOutput.Width / previewOutput.Height;
     public string ApplyLabel => IsApplying ? "正在应用" : "应用到设备";
     public bool UseDeviceApplication
     {
@@ -134,6 +137,23 @@ public sealed partial class ThemePageViewModel : ObservableObject
         && sessions.PendingSave is { CanVerifyProfile: true } pending && pending.RetryId == id && !sessions.IsBusy;
     public void RefreshDeviceActions()
     {
+        var state = coordinator.Current;
+        var capabilities = state.Connection == ConnectionState.Ready && state.Capabilities is { IsProtocolMatched: true } matched
+            ? matched : null;
+        var output = capabilities is null
+            ? (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes)
+            : (capabilities.Width, capabilities.Height, capabilities.MaximumFrameBytes);
+        if (output != previewOutput)
+        {
+            previewOutput = output;
+            PreviewImage = null;
+            SelectedTemplatePreview = null;
+            ImageTemplatePreview = null;
+            imageTemplatePreviewContent = null;
+            PreviewErrorText = string.Empty;
+            preview.SetOutputSize(output.Item1, output.Item2, output.Item3);
+            OnPropertyChanged(nameof(PreviewAspectRatio));
+        }
         SynchronizeActiveContent();
         OnPropertyChanged(nameof(SessionDeviceText));
         OnPropertyChanged(nameof(EditorStatus));

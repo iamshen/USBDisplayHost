@@ -8,6 +8,7 @@ using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Operations;
 using UsbDisplayHost.Core.Themes;
 using UsbDisplayHost.Core.Telemetry;
+using UsbDisplayHost.Core.Transport;
 
 namespace UsbDisplayHost.Desktop.Services;
 
@@ -31,6 +32,7 @@ public sealed class DraftPreviewController : IAsyncDisposable
     private readonly Task processing;
     private readonly Task clock;
     private ThemeDraft? desired;
+    private (int Width, int Height, int MaximumFrameBytes) output = (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes);
     private PreviewUpdate? latest;
     private CancellationTokenSource? rendering;
     private bool visible;
@@ -75,11 +77,24 @@ public sealed class DraftPreviewController : IAsyncDisposable
             {
                 rendering?.Cancel();
                 failedRevision = draft.Revision;
-                Publish(draft, new(draft.DeviceKey, draft.Revision, null, referenceError));
+                Publish(draft, output, new(draft.DeviceKey, draft.Revision, null, referenceError));
                 return;
             }
             if (force) { failedRevision = null; }
             if (visible && failedRevision != draft.Revision) { signals.Writer.TryWrite(0); }
+        }
+    }
+
+    public void SetOutputSize(int width, int height, int maximumFrameBytes)
+    {
+        lock (syncRoot)
+        {
+            if (disposed || output == (width, height, maximumFrameBytes)) { return; }
+            output = (width, height, maximumFrameBytes);
+            rendering?.Cancel();
+            failedRevision = null;
+            latest = null;
+            if (visible && desired is not null) { signals.Writer.TryWrite(0); }
         }
     }
 
@@ -113,17 +128,19 @@ public sealed class DraftPreviewController : IAsyncDisposable
             await foreach (byte signal in signals.Reader.ReadAllAsync(lifetime.Token).ConfigureAwait(false))
             {
                 ThemeDraft draft;
+                (int Width, int Height, int MaximumFrameBytes) format;
                 AssetReferenceLease? renderAsset;
                 CancellationTokenSource cancellation;
                 lock (syncRoot)
                 {
                     if (!visible || desired is null || failedRevision == desired.Revision) { continue; }
                     draft = desired;
+                    format = output;
                     var referenceError = AcquireReference(draft, out renderAsset);
                     if (referenceError is not null)
                     {
                         failedRevision = draft.Revision;
-                        Publish(draft, new(draft.DeviceKey, draft.Revision, null, referenceError));
+                        Publish(draft, output, new(draft.DeviceKey, draft.Revision, null, referenceError));
                         continue;
                     }
                     rendering = cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -134,7 +151,7 @@ public sealed class DraftPreviewController : IAsyncDisposable
                     try
                     {
                         var request = new RenderRequest(draft.Content, DeviceSettings.Default,
-                            1920, 1080, 1_048_576, new FrameContext(draft.DeviceKey, 0, Guid.NewGuid(), draft.Revision),
+                            format.Width, format.Height, format.MaximumFrameBytes, new FrameContext(draft.DeviceKey, 0, Guid.NewGuid(), draft.Revision),
                             ++frameNumber, FramePurpose.Draft, timeProvider.GetLocalNow(), metrics.GetSnapshot());
                         var result = await renderer.RenderAsync(request, cancellation.Token).ConfigureAwait(false);
                         if (result is OperationResult<EncodedFrame>.Success success)
@@ -142,22 +159,22 @@ public sealed class DraftPreviewController : IAsyncDisposable
                             cancellation.Token.ThrowIfCancellationRequested();
                             var image = Decode(success.Value);
                             cancellation.Token.ThrowIfCancellationRequested();
-                            Publish(draft, new PreviewUpdate(draft.DeviceKey, draft.Revision, image, null));
+                            Publish(draft, format, new PreviewUpdate(draft.DeviceKey, draft.Revision, image, null));
                         }
                         else if (result is OperationResult<EncodedFrame>.Failure failure)
                         {
-                            Publish(draft, new PreviewUpdate(draft.DeviceKey, draft.Revision, null, failure.Error));
+                            Publish(draft, format, new PreviewUpdate(draft.DeviceKey, draft.Revision, null, failure.Error));
                         }
                         else if (result is OperationResult<EncodedFrame>.Unknown unknown)
                         {
-                            Publish(draft, new PreviewUpdate(draft.DeviceKey, draft.Revision, null, unknown.Error));
+                            Publish(draft, format, new PreviewUpdate(draft.DeviceKey, draft.Revision, null, unknown.Error));
                         }
                     }
                     catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
                     catch (Exception exception) when (exception is not OutOfMemoryException)
                     {
                         var report = errorReporter.Report(exception, "DraftPreview");
-                        Publish(draft, new PreviewUpdate(draft.DeviceKey, draft.Revision, null, new AppError(report.ErrorId,
+                        Publish(draft, format, new PreviewUpdate(draft.DeviceKey, draft.Revision, null, new AppError(report.ErrorId,
                             "PreviewFailed", "主题预览生成失败", "请检查主题内容后重试预览")));
                     }
                     finally
@@ -205,11 +222,11 @@ public sealed class DraftPreviewController : IAsyncDisposable
         }
     }
 
-    private void Publish(ThemeDraft draft, PreviewUpdate update)
+    private void Publish(ThemeDraft draft, (int Width, int Height, int MaximumFrameBytes) format, PreviewUpdate update)
     {
         lock (syncRoot)
         {
-            if (disposed || !visible || desired?.Revision != draft.Revision || desired.DeviceKey != draft.DeviceKey) { return; }
+            if (disposed || !visible || format != output || desired?.Revision != draft.Revision || desired.DeviceKey != draft.DeviceKey) { return; }
             latest = update;
             if (update.Error is not null) { failedRevision = draft.Revision; }
             if (notificationQueued) { return; }
