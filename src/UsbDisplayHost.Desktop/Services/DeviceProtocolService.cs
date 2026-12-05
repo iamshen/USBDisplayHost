@@ -106,7 +106,7 @@ public sealed partial class DeviceProtocolService(DeviceCoordinator coordinator,
                     coordinator, pendingTransport, active, active, active.CreateInitializer(), reporter);
                 var connected = await coordinator.ExecuteAsync(selected.DeviceKey, selected.SessionGeneration, DeviceAction.Connect, 0, work, token);
                 if (connected is not OperationResult<DeviceSnapshot>.Success) { return Convert<DeviceSnapshot>(connected); }
-                var jpeg = (OperationResult<FirmwareJpegProfile>.Success)Ad102V2SourceProtocol.CreateJpegProfile();
+                var jpeg = (OperationResult<FirmwareJpegProfile>.Success)Ad102V2SourceProtocol.CreateJpegProfile(hid.Value.Codec.Feature);
                 var attached = await sessions.CreateAndAttachAsync(work, new(renderer, profiles, assets,
                     restore.Profile?.Settings ?? DeviceSettings.Default, jpeg.Value, new WpfJpegFrameValidator(reporter),
                     null, metrics.GetSnapshot, TimeProvider.System));

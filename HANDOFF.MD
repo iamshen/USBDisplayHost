@@ -15,6 +15,8 @@
 
 ## 主题重枚举与 WinUSB 接口发现
 
+- F101 ht093skq 的 HID Feature 声明 `0x14F`，旧上位机只接受 `0x15F`，会在发送切换命令前报 `SourceProtocolMismatch`。放行时应同步选择对应的尺寸、单帧限额与 JPEG 配置。实机验收应串联连接、模式切换、Theme EDID 尺寸核对及首帧显示。参数见 [主题数据面契约](docs/contracts/data-plane.md)。
+
 - 主题首帧完整发送并提交活动配置后，成功核验为 Theme／On 时，应将主机推流状态从 Stopped 转为 Running；否则每秒状态查询会保持帧通道暂停，下一次应用报 `CandidateChannelUnavailable`，尚未进入保存阶段。保留 Paused／Faulted／Off 和观察失败，不将 Running 当作设备呈现反馈。回归应串联“首帧应用→状态查询→再次应用”，不能只验证首帧发送。
 - 显式模式切换在旧会话结束前捕获 PowerIntent，正常目标连接与超时后核验都传递同一值；普通连接／重连不覆盖原有恢复规则。重枚举后的 DisplayEnabled 不能替代切换前的电源意图，HID／EP0 背光一致性检查仍须保留。
 - Windows 支持 `DeviceInterfaceGUID`（字符串）与 `DeviceInterfaceGUIDs`（多字符串）两种 WinUSB 注册方式。只读后者会漏掉已安装的数据接口；两者合并去重后仍须按实际描述符区分 Display 与 Maintenance。
