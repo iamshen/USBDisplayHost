@@ -111,7 +111,7 @@ public sealed class Ad102V2DeviceSession(Ad102V2ModeController controller, Devic
         var rotated = await SendCommandAsync(AfDisplayCommand.Rotation, 0, context, token).ConfigureAwait(false);
         if (rotated is not OperationResult<Unit>.Success) { return Convert<FrameParserRecoveryReceipt, Unit>(rotated); }
         var receipt = new FrameParserRecoveryReceipt(context.DeviceKey, context.SessionGeneration, context.OperationId,
-            capabilities.FirmwareVersion, Ad102V2SourceProtocol.Evidence, true, true);
+            capabilities.FirmwareVersion, capabilities.Source, true, true);
         if (PowerIntent == PowerState.On)
         {
             var initialized = await CreateInitializer().InitializeAsync(context, PowerState.On,
