@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using UsbDisplayHost.Core.Themes;
-using UsbDisplayHost.Desktop.ViewModels;
+using UsbDisplayHost.WinUI.ViewModels;
 using Windows.System;
 using Windows.Foundation;
 

@@ -1,9 +1,11 @@
 # 项目交接要点
 
-## WinUI 3 样板构建
+## WinUI 3 构建
 
 - `global.json` 禁止 SDK 前滚。本机只有 10.0.403 时，可从 Microsoft 下载并校验 10.0.401 Windows x64 便携包，解压到独立目录，把该目录临时加入本次构建的 PATH。先在仓库目录核对 `dotnet --version`，再运行 `./build.ps1 -Action Build`。
 - WinUI 非 MSIX 自包含需分别设置 `SelfContained` 和 `WindowsAppSDKSelfContained`。构建后可用输出目录的 `coreclr.dll` 和 `Microsoft.UI.Xaml.dll` 核对依赖是否随应用输出。安装、更新和净机运行分别验证。
+
+- 唯一启动入口为 UsbDisplayHost.WinUI.exe。WinUI 默认收集工程内的图标，迁入 Assets 后用 Content Update 设置复制属性，重复 Include 会触发 PRI277。构建并核对发布目录中的应用 PRI 和 Assets/Branding/app.ico。
 
 ## WinUI Beta 打包与离屏编码
 
@@ -18,7 +20,7 @@
 ## WinUI Figma 工作区
 
 - 设备恢复配置可能在主题编辑器打开时替换 `EditorContent`。页面需同步元素属性、选中状态与预览，并清除旧主题的撤销和保存目标。回归时用不同主题的两个设备会话，切换后修改一个属性，确认更改以新设备主题为基准；同一页面的普通编辑仍应保留撤销。
-- 维护 Beta 时以 `feature/winui3-beta-candidate` 当前分支为起点，Beta 6 发布入口见 [README](README.md)。原始设计查阅 [五页工作区](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-773)、[主题编辑画板](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-910) 和 [Design Tokens](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-2652)。核对当前实现时，窗口配色和控件资源见 [WinUI Resources](src/UsbDisplayHost.WinUI/Resources/)，设备插图和八款预设缩略图见 [Workspace 素材](src/UsbDisplayHost.WinUI/Assets/Workspace/)。
+- 维护 WinUI 时从最新 `main` 创建特性分支，Beta 发布入口见 [README](README.md)。原始设计查阅 [五页工作区](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-773)、[主题编辑画板](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-910) 和 [Design Tokens](https://www.figma.com/design/WsB55xFyTYMa1oFtPkzFru?node-id=1-2652)。核对当前实现时，窗口配色和控件资源见 [WinUI Resources](src/UsbDisplayHost.WinUI/Resources/)，设备插图和八款预设缩略图见 [Workspace 素材](src/UsbDisplayHost.WinUI/Assets/Workspace/)。
 - WinUI 构建使用 `./build.ps1 -Action Build -Channel Beta`。历史窗口及交互记录见 [Figma 工作区验收](openspec/changes/archive/2026-11-17-redesign-winui3-figma-workspace/acceptance.md)；真实 USB 和独立 Beta 在线更新仍由 [迁移任务 6.3、6.4](openspec/changes/migrate-winui3-mole-beta/tasks.md) 追踪。
 - WinUI 的 `ContentDialog` 在弹出层可能采用系统浅色，即使窗口根指定了深色。给对话框指定 `RequestedTheme=Dark` 并在暖棕窗口实际打开保存对话框，核对弹出层和窗口使用同套语义资源。
 - WinUI `--ui-only` 默认每次启动创建临时数据根。跨进程验证外观与主题回读时，在两个启动命令中设置相同的 `USB_DISPLAY_HOST_UI_ONLY_DATA_ROOT`，指向本机忽略的验收目录，先确认前一进程已退出。构建、入口版本、预览修订与窗口证据见本轮 OpenSpec 验收记录。
@@ -39,7 +41,7 @@
 
 ## 主题重枚举与 WinUSB 接口发现
 
-- F101 ht093skq 的 HID Feature 声明 `0x14F`，旧上位机只接受 `0x15F`，会在发送切换命令前报 `SourceProtocolMismatch`。初次连接和模式切换均先查询 HID 状态，必须共用能力位判断。Theme 初始化、模式目标、渲染和帧队列须接受固件配置尺寸，并保留 EDID 与实际 JPEG 尺寸校验。实机验收应串联连接、模式切换、Theme EDID 尺寸核对及首帧显示。参数见 [主题数据面契约](docs/contracts/data-plane.md)。
+- F101 ht093skq 的 HID Feature 声明 `0x14F`，旧上位机只接受 `0x15F`，会在发送切换命令前报 `SourceProtocolMismatch`。初次连接和模式切换均先查询 HID 状态，必须共用能力位判断。Theme 初始化、模式目标、渲染和帧队列须接受固件配置尺寸，并保留 EDID 与实际 JPEG 尺寸校验。F101 的 Input 标志位 2 和字节 5～9 可非零，按 AD102 保留字段校验会导致 V2StatusUnconfirmed。恢复时发送硬件旋转 0x34 会导致 DisplayCommandRejected，F101 只在主机旋转。WinUI 实机已验证双向切换、600×1600 和连续 USB 发送，面板显示需目视核对。参数见 [主题数据面契约](docs/contracts/data-plane.md)。
 
 - 主题首帧完整发送并提交活动配置后，成功核验为 Theme／On 时，应将主机推流状态从 Stopped 转为 Running；否则每秒状态查询会保持帧通道暂停，下一次应用报 `CandidateChannelUnavailable`，尚未进入保存阶段。保留 Paused／Faulted／Off 和观察失败，不将 Running 当作设备呈现反馈。回归应串联“首帧应用→状态查询→再次应用”，不能只验证首帧发送。
 - 显式模式切换在旧会话结束前捕获 PowerIntent，正常目标连接与超时后核验都传递同一值；普通连接／重连不覆盖原有恢复规则。重枚举后的 DisplayEnabled 不能替代切换前的电源意图，HID／EP0 背光一致性检查仍须保留。

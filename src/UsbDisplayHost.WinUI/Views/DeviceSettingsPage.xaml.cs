@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using UsbDisplayHost.Core.Configuration;
 using UsbDisplayHost.Core.Sessions;
-using UsbDisplayHost.Desktop.ViewModels;
+using UsbDisplayHost.WinUI.ViewModels;
 
 namespace UsbDisplayHost.WinUI.Views;
 

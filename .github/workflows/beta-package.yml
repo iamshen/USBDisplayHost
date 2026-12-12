@@ -31,7 +31,7 @@ jobs:
       - name: 构建 Beta 自包含安装包
         env:
           USB_DISPLAY_BETA_UPDATE_REPOSITORY: ${{ vars.USB_DISPLAY_BETA_UPDATE_REPOSITORY }}
-        run: ./build.ps1 -Action Package -Channel Beta -BetaUpdateRepository $env:USB_DISPLAY_BETA_UPDATE_REPOSITORY
+        run: ./build.ps1 -Action Package -BetaUpdateRepository $env:USB_DISPLAY_BETA_UPDATE_REPOSITORY
       - name: 保存 Beta 安装包和更新索引
         uses: actions/upload-artifact@v7
         with:

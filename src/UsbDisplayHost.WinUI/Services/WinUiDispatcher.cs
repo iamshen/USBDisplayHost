@@ -1,5 +1,5 @@
 using Microsoft.UI.Dispatching;
-using UsbDisplayHost.Desktop.Services;
+using UsbDisplayHost.WinUI.Services;
 
 namespace UsbDisplayHost.WinUI.Services;
 

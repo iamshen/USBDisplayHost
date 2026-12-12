@@ -10,7 +10,7 @@ using Microsoft.UI.Xaml.Shapes;
 using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Operations;
 using UsbDisplayHost.Core.Themes;
-using UsbDisplayHost.Desktop.ViewModels;
+using UsbDisplayHost.WinUI.ViewModels;
 using UsbDisplayHost.Windows.Storage;
 using Windows.Foundation;
 using Windows.System;

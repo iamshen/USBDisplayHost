@@ -9,17 +9,10 @@ public sealed class WindowsStartupRegistration(IErrorReporter errorReporter, str
     : IStartupRegistration
 {
     private const string RunPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string DefaultValueName = "USBDisplayHost";
-    private const string DefaultExecutableName = "UsbDisplayHost.Desktop.exe";
     private readonly object syncRoot = new();
     private readonly Guid owner = Guid.NewGuid();
 
-    public WindowsStartupRegistration(IErrorReporter errorReporter) : this(errorReporter, DefaultValueName, DefaultExecutableName)
-    {
-    }
-
     // 卸载时只移除指向当前应用的自启项。
-    public static void RemoveCurrentApplicationEntry() => RemoveCurrentApplicationEntry(DefaultValueName, DefaultExecutableName);
     public static void RemoveCurrentApplicationEntry(string valueName, string executableName)
     {
         string command = Command(executableName);

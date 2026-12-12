@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml.Media.Imaging;
 using UsbDisplayHost.Core.Themes;
-using UsbDisplayHost.Desktop.Services;
+using UsbDisplayHost.WinUI.Services;
 
 namespace UsbDisplayHost.WinUI.Services;
 

@@ -5,8 +5,8 @@ using UsbDisplayHost.Core.Configuration;
 using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Sessions;
 using UsbDisplayHost.Core.Telemetry;
-using UsbDisplayHost.Desktop.Services;
-using UsbDisplayHost.Desktop.ViewModels;
+using UsbDisplayHost.WinUI.Services;
+using UsbDisplayHost.WinUI.ViewModels;
 using UsbDisplayHost.Rendering;
 using UsbDisplayHost.Rendering.Images;
 using UsbDisplayHost.Windows.Diagnostics;
@@ -14,7 +14,6 @@ using UsbDisplayHost.Windows.Lifecycle;
 using UsbDisplayHost.Windows.Storage;
 using UsbDisplayHost.Windows.Telemetry;
 using UsbDisplayHost.Windows.Updates;
-using UsbDisplayHost.WinUI.Services;
 
 namespace UsbDisplayHost.WinUI;
 

@@ -23,7 +23,7 @@
 
 ## 项目定位与资料入口
 
-USBDisplayHost 是基于 C# / .NET 10、WPF/XAML、WPF UI 和 CommunityToolkit.Mvvm 的 Windows 原生 USB 显示设备上位机。
+USBDisplayHost 是基于 C# / .NET 10、WinUI 3/XAML 和 CommunityToolkit.Mvvm 的 Windows 原生 USB 显示设备上位机。
 
 按任务查阅对应资料，避免在本文件重复维护功能进度：
 
@@ -33,7 +33,7 @@ USBDisplayHost 是基于 C# / .NET 10、WPF/XAML、WPF UI 和 CommunityToolkit.M
 | `docs/01_需求分析.md`、`docs/02_PRD.md`      | 需求边界、用户流程和功能行为           |
 | `docs/03_软件技术架构.md`                      | 模块、线程、通信与恢复设计             |
 | `docs/04_项目管理.md`、`docs/05_项目规范.md` | 任务追踪和工程规范                     |
-| `docs/06_UI设计规范.md`                        | WPF 页面、交互状态、视觉与可访问性要求 |
+| `docs/06_UI设计规范.md`                        | WinUI 页面、交互状态、视觉与可访问性要求 |
 | `docs/07_配置与自动恢复.md`                   | 编辑、应用、本地保存与设备恢复行为   |
 | `docs/contracts/`                              | 设备、固件和协议契约及待确认输入       |
 | `docs/release/`、`docs/verification/`        | 发布约束、实施记录和验证证据           |
@@ -47,7 +47,7 @@ USBDisplayHost 是基于 C# / .NET 10、WPF/XAML、WPF UI 和 CommunityToolkit.M
 | `src/UsbDisplayHost.Core/`      | 平台无关的模型、业务规则、协调器和适配接口 | 无                       |
 | `src/UsbDisplayHost.Windows/`   | Windows 原生通信、存储及系统适配           | Core                     |
 | `src/UsbDisplayHost.Rendering/` | 离屏绘图与图像编码                         | Core                     |
-| `src/UsbDisplayHost.Desktop/`   | WPF 页面、ViewModel、导航及应用组合        | Core、Windows、Rendering |
+| `src/UsbDisplayHost.WinUI/`   | WinUI 页面、ViewModel、导航及应用组合        | Core、Windows、Rendering |
 
 - Core 不依赖 WPF、Windows API 或原生句柄；原生调用留在适配层，不放入 ViewModel。
 - 设备显示内容通过独立内容模型离屏渲染，不截取管理窗口作为设备画面。
@@ -68,14 +68,14 @@ USBDisplayHost 是基于 C# / .NET 10、WPF/XAML、WPF UI 和 CommunityToolkit.M
 - 延续五页职责：设备页确认设备与可用动作；主题页编辑、预览和应用内容；设备设置页调整参数；诊断页定位问题；应用设置页管理软件偏好与更新。
 - 通过对齐、间距、字号和位置建立层级；卡片只用于必要的分组、操作或状态边界。拥挤时先去重和调整分组，再按需展开次要详情，不靠过小文字、点击区域或隐藏关键信息腾空间。
 - 每个标签、图标、徽章和说明都应帮助识别、判断或操作；新增前先考虑删除、简化或复用。保留必要字段名称、单位、范围和操作提示，关键状态、禁用原因及失败反馈不只放在折叠区或 tooltip 中。
-- 使用 XAML、绑定和命令；复用 `src/UsbDisplayHost.Desktop/Resources/` 的语义资源、主题覆盖及 `src/UsbDisplayHost.Desktop/Controls/` 的组件，延续字体、间距、颜色和交互，避免重复样式。
+- 使用 XAML、绑定和命令；复用 `src/UsbDisplayHost.WinUI/Resources/` 的语义资源、主题覆盖及 `src/UsbDisplayHost.WinUI/Views/` 的组件，延续字体、间距、颜色和交互，避免重复样式。
 
 ### 状态与交互
 
 - 明确设备候选与当前会话归属、本地编辑预览与主机活动预览及设备实际反馈；USB 发送成功不等于屏幕已显示。监测数据保留来源、单位及不可用／过期状态，不以零值冒充缺失数据。
 - 只呈现功能实际需要的加载、无数据、无匹配、禁用和失败状态，反馈放在相关位置，局部操作不无故阻断全页。关键异常使用明确文字或图形配合颜色表达，避免装饰性状态指示。
 - 失败时保留可修正输入，提供符合原因的恢复动作和可关联日志的错误编号；结果未知先核实。设备应用成功但保存失败时，仅重试本地保存。
-- 保留必要可见标签、可访问名称、焦点及选中语义；精简标签时核对 `Label.Target`、`AutomationProperties.LabeledBy` 或 `AutomationProperties.Name`。附近按钮和占位文字不能替代输入框名称；自定义控件、弹窗及动态内容按涉及范围检查键盘、焦点和状态反馈。
+- 保留必要可见标签、可访问名称、焦点及选中语义；精简标签时核对 `AutomationProperties.LabeledBy` 或 `AutomationProperties.Name`。附近按钮和占位文字不能替代输入框名称；自定义控件、弹窗及动态内容按涉及范围检查键盘、焦点和状态反馈。
 
 设计取舍先保证任务正确性、关键信息可见和基本可用性，再减少视觉负担。
 
@@ -83,11 +83,19 @@ USBDisplayHost 是基于 C# / .NET 10、WPF/XAML、WPF UI 和 CommunityToolkit.M
 
 - 默认按首次打开尺寸、当前系统缩放设计与验收，保证内容清晰、无重叠或截断、必要操作可达。固定尺寸可作为方案，但不因精简布局擅自改变现有窗口行为。
 - 除非用户明确要求，不主动调整窗口尺寸、DPI 或文字缩放，不扩展宽窄窗口、紧凑导航、混合 DPI 等适配和组合检查；历史文档中的这些要求不作为本次默认尺寸交付的阻塞项。
-- 获准运行验证后，按改动涉及的状态选取代表性数据，检查重点、状态、操作和布局，以及是否引入冗余内容或步骤；附实际 WPF 截图，缺少运行证据时如实说明，不用模拟图替代。
+- 获准运行验证后，按改动涉及的状态选取代表性数据，检查重点、状态、操作和布局，以及是否引入冗余内容或步骤；附实际 WinUI 截图，缺少运行证据时如实说明，不用模拟图替代。
+
+### UI Automation 自动化验收
+
+- 获准执行 UI 验收后，优先使用 Windows UI Automation（UIA）在后台操作 WinUI 3 客户端。沿用本次授权范围，区分无设备预览和实机操作。
+- 先核对可执行文件路径、版本和进程 ID，将控件查找限定在目标窗口及其对话框。优先按稳定的 `AutomationId` 定位，缺失时结合容器、控件类型和可访问名称唯一定位。
+- 确认控件可用后，使用 `InvokePattern`、`SelectionItemPattern`、`ValuePattern` 等执行操作。页面切换、弹窗或设备重枚举后重新获取控件，在限定时间内等待预期状态。超时先核对当前状态和日志，避免重复发送设备命令。
+- 默认保留用户的桌面焦点和输入。UIA 无法操作自绘控件时，先用窗口截图和日志核实可观察的结果。确需通过 Computer Use 等方式激活窗口、移动鼠标或发送全局按键时，须先取得对应授权。
+- 按验收目标核对结果。交互检查控件状态，布局检查实际窗口截图，设备操作结合本次会话日志和设备读回。按钮调用成功只表示已触发操作，USB 发送完成不能证明面板已显示。缺少设备呈现反馈或现场目视确认时，明确标注未验证。
 
 ## 构建与验证
 
-命令从仓库根目录执行，默认使用 PowerShell。仅选与改动相关的检查：文档调整无需构建或启动应用，代码修改优先编译受影响工程，跨工程修改编译 Desktop。
+命令从仓库根目录执行，默认使用 PowerShell。仅选与改动相关的检查：文档调整无需构建或启动应用，代码修改优先编译受影响工程，跨工程修改编译 WinUI。
 
 | 场景                     | 命令或要求                                                                                                                |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
@@ -95,10 +103,10 @@ USBDisplayHost 是基于 C# / .NET 10、WPF/XAML、WPF UI 和 CommunityToolkit.M
 | 修改当前 OpenSpec 时     | `openspec validate build-usb-display-host-v1 --strict --no-interactive`，需要 OpenSpec CLI                              |
 | 生产工程 Release 构建    | `./build.ps1 -Action Build`，执行锁定还原和目标构建                                                                     |
 | 仅还原依赖               | `./build.ps1 -Action Restore`                                                                                           |
-| 已还原后的受影响工程编译 | `dotnet build src/UsbDisplayHost.Desktop/UsbDisplayHost.Desktop.csproj -c Release --no-restore`，按影响范围替换工程路径 |
-| 发布目录生成             | `./build.ps1 -Action Publish`，用于发布任务，生成 `.artifacts/publish/win-x64` 自包含目录                             |
-| 离线安装包生成           | `./build.ps1 -Action Package`，用于打包任务；输出至 `.artifacts/installers/win-x64/<Version>/` |
-| 获准无设备 UI 运行时     | `dotnet run --project src/UsbDisplayHost.Desktop -- --ui-only` |
+| 已还原后的受影响工程编译 | `dotnet build src/UsbDisplayHost.WinUI/UsbDisplayHost.WinUI.csproj -c Release --no-restore`，按影响范围替换工程路径 |
+| 发布目录生成             | `./build.ps1 -Action Publish`，用于发布任务，生成 `.artifacts/publish/win-x64-beta` 自包含目录                             |
+| 离线安装包生成           | `./build.ps1 -Action Package`，用于打包任务；输出至 `.artifacts/installers/win-x64-beta/<Version>/` |
+| 获准无设备 UI 运行时     | `dotnet run --project src/UsbDisplayHost.WinUI -- --ui-only` |
 
 - 构建与打包不附带应用运行、测试、设备操作或驱动安装；保持打包入口不执行应用的现有约束。获准硬件测试后明确环境与设备。
 - `--ui-only` 不连接设备，但可能写入真实用户目录；启动前核实单实例对应的进程与构建，不为截图终止有未确认编辑或会话的实例。具体运行陷阱见 `HANDOFF.MD`。

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
-        <Version>0.2.0-beta.6</Version>
+        <Version>0.2.0-beta.7</Version>
         <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
         <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
         <Platforms>x64</Platforms>
@@ -9,14 +9,13 @@
         <RuntimeIdentifier>win-x64</RuntimeIdentifier>
         <UseWinUI>true</UseWinUI>
         <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-        <DesktopSource>../UsbDisplayHost.Desktop</DesktopSource>
-        <!-- 当前共用的 WPF ViewModel 使用字段生成属性，WinUI 采用非 AOT 部署。 -->
+        <!-- ViewModel 使用字段生成属性，WinUI 采用非 AOT 部署。 -->
         <NoWarn Condition="'$(PublishAot)' != 'true'">$(NoWarn);MVVMTK0045</NoWarn>
         <WindowsPackageType>None</WindowsPackageType>
         <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
         <SelfContained>true</SelfContained>
         <ApplicationManifest>app.manifest</ApplicationManifest>
-        <ApplicationIcon>../UsbDisplayHost.Desktop/Assets/Branding/app.ico</ApplicationIcon>
+        <ApplicationIcon>Assets/Branding/app.ico</ApplicationIcon>
     </PropertyGroup>
     <ItemGroup Condition="'$(BetaUpdateRepository)' != ''">
         <AssemblyMetadata Include="BetaUpdateRepository" Value="$(BetaUpdateRepository)" />
@@ -32,34 +31,13 @@
         <ProjectReference Include="../UsbDisplayHost.Rendering/UsbDisplayHost.Rendering.csproj" />
     </ItemGroup>
     <ItemGroup>
-        <Compile Include="$(DesktopSource)/ViewModels/*.cs" LinkBase="Shared/ViewModels" />
-        <Compile Include="$(DesktopSource)/Services/DeviceDiscoveryLifetime.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/DeviceDiscoveryPresenter.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/DeviceProtocolService*.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/DeviceSessionLifetime.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/DeviceSnapshotPresenter.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/DraftPreviewController.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/IExportDestinationPicker.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/IFramePreviewDecoder.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/IImagePicker.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/IUiDispatcher.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/IWindowExitHost.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/ModeSwitchNoticeService.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/PowerSessionLifetime.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/ThemeApplicationResultFormatter.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/ThemeWorkspaceLifetime.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/WindowExitWorkflow.cs" LinkBase="Shared/Services" />
-        <Compile Include="$(DesktopSource)/Services/WorkspaceNoticeLifetime.cs" LinkBase="Shared/Services" />
-    </ItemGroup>
-    <ItemGroup>
         <Content Include="Assets/Workspace/*.jpg;Assets/Workspace/*.png"
                  CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <EmbeddedResource Include="Assets/Workspace/tokens.json" LogicalName="UsbDisplayHost.WinUI.WorkspaceTokens.json" />
-        <Content Include="$(DesktopSource)/Assets/Branding/app.ico"
-                 Link="Assets/Branding/app.ico"
+        <Content Update="Assets/Branding/app.ico"
                  CopyToOutputDirectory="PreserveNewest"
                  CopyToPublishDirectory="PreserveNewest" />
-        <Content Include="../../licenses/**/*" Exclude="../../licenses/WPF-UI/**/*"
+        <Content Include="../../licenses/**/*"
                  Link="licenses/%(RecursiveDir)%(Filename)%(Extension)"
                  CopyToPublishDirectory="PreserveNewest" />
         <Content Include="$(PkgMicrosoft_WindowsAppSDK)/license.txt;$(PkgMicrosoft_WindowsAppSDK)/NOTICE.txt"
