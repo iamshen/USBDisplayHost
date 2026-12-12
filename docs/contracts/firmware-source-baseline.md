@@ -8,7 +8,7 @@
 
 新增 Core `Ad102V2SourceProtocol`：按所选 Display function 实际接口号构建只读 status／EDID 查询，status 长度 1，ready 掩码为 INIT_COMPLETE 0x08 与 READY 0x10；EDID 基块 128 字节，首 DTD 偏移 54；XRGB888 值 2。另提供只读背光查询 0xC1／04。依据 `include/usb/gadget_display.h`、`drivers/usb/gadget/display/f_display.c` 与 `vendor/usb_camera/usb_display.c`，关联提交保持 `b887bc192d1ef45ebe40662aecfbcddfbb6e516d`。配置构造不发 I/O、不固定接口号、不授予实际驱动核验或当前设备兼容资格。
 
-验证：`dotnet build src/UsbDisplayHost.Desktop/UsbDisplayHost.Desktop.csproj -c Release --no-restore -p:OutDir=E:/Source/Repos/MCloud/USBDisplayHost/.artifacts/build-validation/ad102-source-protocol/`，四生产工程 0 警告、0 错误。未启动输出、调用设备或创建／运行测试。
+历史 AD102 基线仅完成编译，未在该次验证中操作设备。
 
 日期：2026-10-09。关联 1.2～1.5、4.x、8.1、11.x。只读仓库：`E:/Source/Repos/MCloud/USB_DISPLAY_AD102`，分支 master，提交 `b887bc192d1ef45ebe40662aecfbcddfbb6e516d`。未改动、编译、烧录或运行固件；下列记录是源码事实，不是当前样机兼容证明。
 

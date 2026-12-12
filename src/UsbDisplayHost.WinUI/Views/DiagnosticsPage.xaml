@@ -2,7 +2,7 @@
     x:Class="UsbDisplayHost.WinUI.Views.DiagnosticsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:models="using:UsbDisplayHost.Desktop.ViewModels"
+    xmlns:models="using:UsbDisplayHost.WinUI.ViewModels"
     xmlns:views="using:UsbDisplayHost.WinUI.Views">
     <Page.Resources>
         <views:DeviceValueVisibilityConverter x:Key="DeviceValueVisibility" />

@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using UsbDisplayHost.Core.Configuration;
 using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Operations;
-using UsbDisplayHost.Desktop.ViewModels;
+using UsbDisplayHost.WinUI.ViewModels;
 using UsbDisplayHost.Windows.Lifecycle;
 
 namespace UsbDisplayHost.WinUI.Services;

@@ -3,33 +3,28 @@ param(
     [ValidateSet('Restore', 'Build', 'Publish', 'Package')]
     [string]$Action = 'Build',
     [string]$PackageCache,
-    [ValidateSet('Stable', 'Beta')]
-    [string]$Channel = 'Stable',
     [string]$BetaUpdateRepository
 )
 
 $ErrorActionPreference = 'Stop'
-$beta = $Channel -eq 'Beta'
 $betaArguments = @()
 if ($BetaUpdateRepository) {
-    if (-not $beta -or $Action -notin 'Publish', 'Package' -or
+    if ($Action -notin 'Publish', 'Package' -or
         $BetaUpdateRepository -cnotmatch '\A[A-Za-z0-9-]+/(?!\.{1,2}\z)[A-Za-z0-9_.-]+\z' -or
         $BetaUpdateRepository -ieq 'iamshen/USBDisplayHost') {
         throw 'BetaUpdateRepository 只用于 Beta 发布或打包，须指定独立的 GitHub 仓库（owner/repository）。'
     }
     $betaArguments = @("-p:BetaUpdateRepository=$BetaUpdateRepository")
 }
-$projectName = if ($beta) { 'UsbDisplayHost.WinUI' } else { 'UsbDisplayHost.Desktop' }
+$projectName = 'UsbDisplayHost.WinUI'
 $projectPath = Join-Path $PSScriptRoot "src/$projectName/$projectName.csproj"
-$versionPath = if ($beta) { $projectPath } else { Join-Path $PSScriptRoot 'Directory.Build.props' }
-[xml]$buildProperties = Get-Content -LiteralPath $versionPath -Raw
+[xml]$buildProperties = Get-Content -LiteralPath $projectPath -Raw
 $version = [string]$buildProperties.Project.PropertyGroup.Version
-$versionPattern = if ($beta) { '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-beta\.[1-9]\d*$' }
-    else { '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$' }
-if ($version -cnotmatch $versionPattern) { throw "版本 $version 不符合 $Channel 通道的格式" }
-$packageChannel = if ($beta) { 'win-x64-beta' } else { 'win-x64' }
-$packId = if ($beta) { 'USBDisplayHost.Beta' } else { 'USBDisplayHost' }
-$packTitle = if ($beta) { 'USB Display Beta' } else { 'USB Display' }
+$versionPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-beta\.[1-9]\d*$'
+if ($version -cnotmatch $versionPattern) { throw "版本 $version 不符合 Beta 通道的格式" }
+$packageChannel = 'win-x64-beta'
+$packId = 'USBDisplayHost.Beta'
+$packTitle = 'USB Display Beta'
 $solutionPath = Join-Path $PSScriptRoot 'UsbDisplayHost.slnx'
 $packageArguments = @()
 if ($PackageCache) {

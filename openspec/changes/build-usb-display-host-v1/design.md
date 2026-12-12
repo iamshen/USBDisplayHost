@@ -30,9 +30,9 @@
 | `src/UsbDisplayHost.Core` | net10.0 | Devices、Sessions、Themes、Protocol、Configuration；用例、不可变快照、接口及纯规则 |
 | `src/UsbDisplayHost.Windows` | net10.0-windows | SetupAPI、WinUSB、HID、原生资源、指标、文件存储、日志和更新 SDK 适配 |
 | `src/UsbDisplayHost.Rendering` | net10.0-windows＋WPF | 专用 STA 的离屏绘图、图片读取与 JPEG 编码 |
-| `src/UsbDisplayHost.Desktop` | net10.0-windows＋WPF | WPF UI Shell、MVVM、桌面服务、NotifyIcon、预览适配和组合根 |
+| `src/UsbDisplayHost.WinUI` | net10.0-windows10.0.19041.0＋WinUI 3 | WinUI Shell、MVVM、桌面服务、NotifyIcon、预览适配和组合根 |
 
-Desktop 引用其余三项；Windows／Rendering 只向 Core 依赖；Core 不引用 WPF 类型或原生句柄。四个对应 MSTest 工程分别覆盖纯逻辑、Windows 适配、渲染及 ViewModel。WPF-UI 与 CommunityToolkit.Mvvm 仅进 Desktop，Serilog 实现在适配侧，Core 仅用日志抽象。
+WinUI 引用其余三项；Windows／Rendering 只向 Core 依赖；Core 不引用 WPF 类型或原生句柄。四个对应 MSTest 工程分别覆盖纯逻辑、Windows 适配、渲染及 ViewModel。WPF-UI 与 CommunityToolkit.Mvvm 仅进 WinUI，Serilog 实现在适配侧，Core 仅用日志抽象。
 
 建项交付 `global.json`、集中包版本、锁文件和本地统一构建入口，启用 nullable、分析器、锁定还原。计划发布 win-x64 自包含包，不默认裁剪或 AOT。版本补丁与 Windows 11 build 通过 T-07／G0 验证后锁定。
 
@@ -112,7 +112,7 @@ ThemeDraft 保存编辑修订；ActiveProfile 是当前会话后续产帧依据�
 
 文件置于 `%LocalAppData%/UsbDisplayHost.Data`，与安装和更新缓存分离；schemaVersion、临时文件替换、备份和损坏副本保护恢复路径。用户图片复制进素材目录；20MiB 文件及 2000 万像素限制在分配前验证，合成透明背景并处理方向元数据。编辑内容、活动、恢复配置与在途应用引用的素材均不可清理。
 
-ThemeDraft 和 DeviceSettingsDraft 是内部不可变编辑候选，不对应页面草稿文件管理。Desktop 不再调用其独立读取／保存接口，正常应用成功后由原协调器保存设备恢复配置。主题无未应用修改时同步活动内容，已有编辑时保留；设备参数按当前设备和会话同步，切换后不携带上一台的输入。旧文件及底层兼容接口保留，素材引用扫描仍考虑遗留文件；未新增删除入口。
+ThemeDraft 和 DeviceSettingsDraft 是内部不可变编辑候选，不对应页面草稿文件管理。WinUI 不再调用其独立读取／保存接口，正常应用成功后由原协调器保存设备恢复配置。主题无未应用修改时同步活动内容，已有编辑时保留；设备参数按当前设备和会话同步，切换后不携带上一台的输入。旧文件及底层兼容接口保留，素材引用扫描仍考虑遗留文件；未新增删除入口。
 
 取舍：一个双向绑定的“当前设置”无法区分本地编辑与设备结果，也无法说明保存失败后的重连行为，因此采用显式配置分层。
 
@@ -130,7 +130,7 @@ HID 契约须包含 collection、报告长度／ID、能力版本、操作关联
 
 ### D7. 原生工作区只投影用例状态
 
-Desktop 采用 FluentWindow／TitleBar、NavigationView、NumberBox、ContentDialog、Snackbar；具体 API 与资源映射按锁定版本验证。DeviceStatus、ContentPreview、InlineMessage 组合业务展示。MVVM 只依赖 Core 用例、快照和桌面服务，不接收原生适配器。
+WinUI 使用 MainWindow、SelectorBar、NavigationView、ContentDialog 和 InfoBar 组织导航和操作反馈。
 
 五页平级导航支持顶部／侧边布局，未保存偏好时默认侧边，保留已保存的顶部／侧边偏好，共用一个内容宿主，缓存限定五页；编辑内容独立于页面缓存，切页显式管理订阅。隐藏窗口停发预览通知，设备管线继续；恢复窗口读取最新快照。首页只读活动或已标记的历史预览，主题页只读当前编辑内容，预览缓冲独立持有，不等待 UI 消费再发送。
 
@@ -154,9 +154,9 @@ PC CPU／内存使用基础系统接口；温度适配隔离，缺失不提权�
 
 ### D9. 安装更新沿用显式交接而非隐式升级
 
-离线交付使用 Velopack SDK／vpk 1.2.161、包身份 `USBDisplayHost`、显示名 `USB Display`、win-x64 自包含发布。应用与包版本统一读取 `Directory.Build.props`，初始版本为 `0.1.0`。Desktop 的 STA Main 直接处理安装生命周期，先于单实例与设备服务，并显式关闭启动自动应用更新；卸载只清理本程序匹配的自启项，保留 `%LocalAppData%/UsbDisplayHost.Data` 及共享驱动。`build.ps1 -Action Package` 生成未签名离线包，跳过会执行应用的入口探测；构建与包内容检查不代替运行验收。离线阶段不实现更新服务、不要求远程源，也不发布打包器生成的本地索引。详见 `docs/release/offline-installation.md`。
+离线交付使用 Velopack，包身份为 USBDisplayHost.Beta，通道为 win-x64-beta，版本读取 WinUI 工程文件。
 
-Windows 适配 Velopack，Core 暴露应用更新用例与独立快照；T-31 锁定 SDK／工具、packId、稳定通道、实际 HTTPS 源、签名和兼容策略。仅完整包，SemVer 比较，只推荐同产品、架构及 OS 兼容的更高稳定版。更新源不得使用演示地址。
+Windows 适配 Velopack。安装版仅从配置的独立 Beta 源检查同一产品和通道的更高版本。
 
 自动检查默认开启，自动尝试至少间隔 24 小时，手动绕过间隔但不并发。检查不自动下载，下载不自动安装；下载可取消且不阻塞推流。记录真实字节进度，空间、包大小、哈希、TLS 和兼容性异常分别报告；哈希不等同发布者签名。关闭启动自动安装，确保“稍后”、普通退出和再次启动不会隐式安装。
 
@@ -172,7 +172,7 @@ Windows 适配 Velopack，Core 暴露应用更新用例与独立快照；T-31 �
 - [HID 草案、纯熄屏或恢复能力未交付] → T-05／T-21 外部交付及实测是 M4 入口；模拟不能关闭这些任务或降低 V1 标准。
 - [取消后内核仍持有缓冲] → 原生请求所有权延续至完成通知；以取消／完成竞态与句柄计数验证。
 - [系统 JPEG 不满足固件采样／性能] → T-06 先做小实验，记录失败样本，仅替换问题适配器后重验。
-- [WPF UI 在紧凑布局、焦点或高对比度存在差异] → T-07／T-29 验证真实锁定版本，沿用库控件并做必要局部适配，TC-29／TC-30 验收。
+- [WinUI 在紧凑布局、焦点或高对比度存在差异] → T-07／T-29 验证真实锁定版本，沿用库控件并做必要局部适配，TC-29／TC-30 验收。
 - [驱动授权、签名或更新源未落实] → G0 即验证干净机及分发条件，M5 单独记录缺失输入，不以本地运行代替正式交付。
 - [资源预算或工期粗估不足] → 固定参考机冻结 CPU／内存预算，并重估 UI、更新和测试人日；保留性能原始样本与硬件等待成本。
 

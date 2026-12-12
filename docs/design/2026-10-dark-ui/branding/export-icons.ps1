@@ -1,7 +1,7 @@
 # 将已确认的原图按原比例导出应用图标，保留透明度与完整造型。
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$outputDirectory = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../../src/UsbDisplayHost.Desktop/Assets/Branding'))
+$outputDirectory = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../../src/UsbDisplayHost.WinUI/Assets/Branding'))
 [void][System.IO.Directory]::CreateDirectory($outputDirectory)
 $source = [System.Drawing.Bitmap]::new((Join-Path $PSScriptRoot 'usb-display-logo-v2.png'))
 $sizes = @(16, 20, 24, 32, 40, 48, 64, 128, 256)

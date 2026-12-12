@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using UsbDisplayHost.Core.Operations;
 using UsbDisplayHost.Core.Sessions;
+using UsbDisplayHost.Core.Transport;
 
 namespace UsbDisplayHost.Core.Devices;
 
@@ -51,10 +52,13 @@ public sealed class Ad102V2HidCodec
 
     public OperationResult<Ad102V2Status> DecodeInput(ReadOnlySpan<byte> report)
     {
-        if (report.Length != ReportBytes || report[0] != 1 || (report[1] & ~0x0B) != 0
+        // F101 在标志位 2 报告显示错误，在字节 5～9 写入 FPS、帧数和错误计数。
+        bool f101 = Feature.DeclaredCapabilities == Ad102V2SourceProtocol.F101Capabilities;
+        if (report.Length != ReportBytes || report[0] != 1 || (report[1] & ~(f101 ? 0x0F : 0x0B)) != 0
             || report[12] > 3 || report[13] > 3 || report[14] > 1 || report[15] > 3
             || report[17] > 4 || report[25] > 3 || report[28] > 3
-            || !IsZero(report[3..12]) || report[19] != 0 || !IsZero(report[29..]))
+            || !IsZero(report[3..5]) || (!f101 && !IsZero(report[5..10])) || !IsZero(report[10..12])
+            || report[19] != 0 || !IsZero(report[29..]))
         {
             return Failure<Ad102V2Status>("InvalidV2Input", "HID Input 长度、标识或字段不符合 AD102 V2.0");
         }

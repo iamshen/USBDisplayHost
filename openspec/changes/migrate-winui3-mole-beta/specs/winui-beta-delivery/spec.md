@@ -6,6 +6,15 @@
 
 ## ADDED Requirements
 
+### Requirement: 唯一客户端入口
+
+仓库 SHALL 仅包含 WinUI 3 客户端，默认构建、发布与打包统一使用该入口。离屏绘图库不提供独立窗口。
+
+#### Scenario: 生成 Windows 客户端
+
+- **WHEN** 使用默认脚本生成发布目录
+- **THEN** 客户端入口为 UsbDisplayHost.WinUI.exe，包含 WinUI 资源索引和应用图标
+
 ### Requirement: 正式与 Beta 安装和数据隔离
 
 Beta SHALL 使用独立安装身份、自启项、单实例标识、配置、素材、日志和更新缓存。兼容验证 SHALL 使用明确提供的旧数据副本。追踪 FR-14、FR-17，TC-24、TC-25、TC-33。

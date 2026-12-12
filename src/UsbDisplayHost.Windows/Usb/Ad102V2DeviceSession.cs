@@ -107,9 +107,12 @@ public sealed class Ad102V2DeviceSession(Ad102V2ModeController controller, Devic
         if (before is not OperationResult<DeviceObservation>.Success observed) { return Convert<FrameParserRecoveryReceipt, DeviceObservation>(before); }
         var cleared = await SendCommandAsync(AfDisplayCommand.ClearParser, 0, context, token).ConfigureAwait(false);
         if (cleared is not OperationResult<Unit>.Success) { return Convert<FrameParserRecoveryReceipt, Unit>(cleared); }
-        // 内容已在主机旋转；清除固件上次会话留下的旋转，避免二次旋转。
-        var rotated = await SendCommandAsync(AfDisplayCommand.Rotation, 0, context, token).ConfigureAwait(false);
-        if (rotated is not OperationResult<Unit>.Success) { return Convert<FrameParserRecoveryReceipt, Unit>(rotated); }
+        // 内容已在主机旋转。仅 AD102 支持清除上次会话的硬件旋转，F101 会拒绝 0x34。
+        if (capabilities.FirmwareVersion == Ad102V2SourceProtocol.FirmwareIdentity)
+        {
+            var rotated = await SendCommandAsync(AfDisplayCommand.Rotation, 0, context, token).ConfigureAwait(false);
+            if (rotated is not OperationResult<Unit>.Success) { return Convert<FrameParserRecoveryReceipt, Unit>(rotated); }
+        }
         var receipt = new FrameParserRecoveryReceipt(context.DeviceKey, context.SessionGeneration, context.OperationId,
             capabilities.FirmwareVersion, capabilities.Source, true, true);
         if (PowerIntent == PowerState.On)

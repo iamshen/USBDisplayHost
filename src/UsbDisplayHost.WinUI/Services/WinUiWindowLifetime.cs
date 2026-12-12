@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 using UsbDisplayHost.Core.Configuration;
 using UsbDisplayHost.Core.Diagnostics;
 using UsbDisplayHost.Core.Updates;
-using UsbDisplayHost.Desktop.Services;
-using UsbDisplayHost.Desktop.ViewModels;
+using UsbDisplayHost.WinUI.Services;
+using UsbDisplayHost.WinUI.ViewModels;
 using WinRT.Interop;
 
 namespace UsbDisplayHost.WinUI.Services;

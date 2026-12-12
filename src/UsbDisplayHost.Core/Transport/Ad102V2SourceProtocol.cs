@@ -16,7 +16,7 @@ public static class Ad102V2SourceProtocol
     public const string F101FirmwareIdentity = "F101 V2 ht093skq 600x1600";
     public const string F101Evidence = "F101:usb_v2.c/usb_display.c/device_config.h;caps=0x14F";
 
-    private const uint F101Capabilities = 0x14F;
+    internal const uint F101Capabilities = 0x14F;
     private const int F101Width = 600;
     private const int F101Height = 1600;
 
