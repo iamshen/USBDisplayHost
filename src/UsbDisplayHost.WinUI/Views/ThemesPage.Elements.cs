@@ -207,11 +207,14 @@ public sealed partial class ThemesPage
         var keyText = new TextBox { Header = "本次授权令牌，请妥善保管", IsReadOnly = true, Visibility = Visibility.Collapsed };
         bool needsAccount = channel is "quota.snapshot" or "social.followers" or "video.views";
         bool needsObject = channel == "video.views";
+        bool needsPlatform = channel is "social.followers" or "video.views";
+        var platform = new TextBox { Header = "平台", Text = element.Binding?.Platform ?? "", MaxLength = 64 };
         var optional = new StackPanel { Spacing = 8 };
         if (!needsAccount) { optional.Children.Add(account); }
         if (!needsObject) { optional.Children.Add(subject); }
         if (channel == "quota.snapshot") { optional.Children.Add(model); }
         var fields = new StackPanel { Spacing = 10, Children = { known, source } };
+        if (needsPlatform) { fields.Children.Add(platform); }
         if (needsAccount) { fields.Children.Add(account); }
         if (needsObject) { fields.Children.Add(subject); }
         fields.Children.Add(periods);
@@ -244,7 +247,7 @@ public sealed partial class ThemesPage
                 message, keyText
             } } }
         };
-        ComponentKey Key() => new(source.Text.Trim(), channel, account.Text.Trim(), model.Text.Trim(), subject.Text.Trim());
+        ComponentKey Key() => new(source.Text.Trim(), channel, account.Text.Trim(), model.Text.Trim(), subject.Text.Trim(), platform.Text.Trim());
         void Refresh()
         {
             var sources = bridge.Sources(channel);
@@ -291,12 +294,13 @@ public sealed partial class ThemesPage
         };
         dialog.PrimaryButtonClick += (_, e) =>
         {
-            if (!Key().IsValid())
+            if (!Key().IsValid() || needsPlatform && Key().Platform.Length == 0)
             {
                 e.Cancel = true;
                 message.Text = Key() switch
                 {
                     { Source.Length: 0 } => "请填写来源代号。",
+                    { Platform.Length: 0 } when needsPlatform => "请填写平台。",
                     { Account.Length: 0 } when needsAccount => "请填写账户别名。",
                     { ObjectId.Length: 0 } when needsObject => "请填写视频 ID。",
                     _ => "仅可使用字母、数字、点、短横线和下划线。"

@@ -46,7 +46,9 @@ internal static class ComponentEvent
         if (root.ValueKind != JsonValueKind.Object || !HasZone(root, "observedAt")) { return null; }
         var p = root.Deserialize<Payload>(Options);
         if (p is null || p.Channel != channel) { return null; }
-        var key = new ComponentKey(source, channel, p.Account, p.Model, p.ObjectId);
+        bool social = channel is "social.followers" or "video.views";
+        if (social && !ComponentKey.ValidAlias(p.Platform ?? "")) { return null; }
+        var key = new ComponentKey(source, channel, p.Account, p.Model, p.ObjectId, social ? p.Platform! : "");
         if (!key.IsValid()) { return null; }
         if (p.Disconnected) { return new(key, p.ObservedAt, p.TtlSeconds, [], [], Disconnected: true); }
         ImmutableArray<string> lines;

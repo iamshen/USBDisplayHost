@@ -124,7 +124,7 @@ public sealed partial class DeviceProtocolService(DeviceCoordinator coordinator,
             if (control is not OperationResult<Unit>.Success) { return control; }
             pendingHid = null; pendingController = null;
             // 普通发现只恢复已确认的原设备配置。首次建连不能用内置主题覆盖屏幕。
-            if (theme && intent == PowerState.On && (restore.Profile is not null || modePowerIntent is not null))
+            if (theme && intent == PowerState.On && (restore.Profile is { ControlOnly: false } || modePowerIntent is not null))
             {
                 var applied = await sessions.ApplyThemeAsync(selected.DeviceKey, selected.SessionGeneration,
                     new(selected.DeviceKey, 0, restore.Profile?.Content ?? ThemeContent.Default), metrics.GetSnapshot(), token);
@@ -198,7 +198,7 @@ public sealed partial class DeviceProtocolService(DeviceCoordinator coordinator,
     {
         var current = coordinator.CurrentActiveProfile;
         pendingSave = new(snapshot.DeviceKey!, current?.Content ?? ThemeContent.Default,
-            current?.Settings ?? DeviceSettings.Default, snapshot.ObservedBrightness, snapshot.Power);
+            current?.Settings ?? DeviceSettings.Default, snapshot.ObservedBrightness, snapshot.Power, ControlOnly: current is null);
         if (pendingSave.Content.GetImageAssetId() is { } currentAsset)
         {
             var retained = assets.AcquireReference(currentAsset, AssetReferenceOwner.PendingRestore);
@@ -209,7 +209,8 @@ public sealed partial class DeviceProtocolService(DeviceCoordinator coordinator,
         if (loaded is not OperationResult<ProfileReadResult>.Success stored) { return Convert<ProfileReadResult>(loaded); }
         using var reference = stored.Value;
         pendingSave = new(snapshot.DeviceKey!, current?.Content ?? reference.Profile?.Content ?? ThemeContent.Default,
-            current?.Settings ?? reference.Profile?.Settings ?? DeviceSettings.Default, snapshot.ObservedBrightness, snapshot.Power);
+            current?.Settings ?? reference.Profile?.Settings ?? DeviceSettings.Default, snapshot.ObservedBrightness, snapshot.Power,
+            ControlOnly: current is null && reference.Profile is not { ControlOnly: false });
         if (pendingAsset is null && pendingSave.Content.GetImageAssetId() is { } assetId)
         {
             var retained = assets.AcquireReference(assetId, AssetReferenceOwner.PendingRestore);

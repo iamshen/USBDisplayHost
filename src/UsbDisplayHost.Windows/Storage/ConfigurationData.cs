@@ -14,7 +14,7 @@ internal sealed record ThemeData(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ThemeBackdrop Backdrop = ThemeBackdrop.Obsidian,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<ThemeElement>? Elements = null);
 internal sealed record ProfileData(
-    string DeviceKey, ThemeData Theme, SettingsData Settings, int? ConfirmedBrightness, PowerState PowerIntent);
+    string DeviceKey, ThemeData Theme, SettingsData Settings, int? ConfirmedBrightness, PowerState PowerIntent, bool ControlOnly = false);
 internal sealed record DraftData(string? DeviceKey, long Revision, ThemeData Theme);
 internal sealed record DeviceSettingsDraftData(
     [property: System.Text.Json.Serialization.JsonRequired] string Kind,

@@ -259,11 +259,23 @@ public sealed partial class ThemesPage : UserControl
         try
         {
             var canvas = new SceneCanvas(model.PreviewWidth, model.PreviewHeight);
+            var live = new Dictionary<int, (ThemeContent.Scene Scene, string State)>();
+            var components = ((App)Application.Current).Components;
+            string State(ThemeContent.Scene scene) => string.Join("\u001e", scene.Elements
+                .Where(e => e.Binding is not null)
+                .Select(e =>
+                {
+                    var reading = components.Read(e.Binding, e.Kind == ThemeElementKind.Usage, e.QuotaPeriod);
+                    return $"{reading.Stale}|{reading.Progress}|{string.Join(",", reading.Trend)}|{string.Join("\u001f", reading.Lines)}";
+                }));
+
             for (int i = 0; i < cards.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var item = galleryItems[i];
                 bool example = !showLibrary;
+                if (showLibrary && item.Content is ThemeContent.Scene personal && personal.Elements.Any(e => e.Binding is not null))
+                { live[i] = (personal, State(personal)); }
                 long data = example ? 0 : ((App)Application.Current).Components.Version;
                 var key = (item.Content, canvas, data, item.Content.IsDynamic ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60 : 0L, example);
                 bool cacheable = item.Content.GetImageAssetId() is null && (example || !item.Content.IsDynamic);
@@ -286,6 +298,25 @@ public sealed partial class ThemesPage : UserControl
                 else if (result.Error is { } error)
                 {
                     cards[i].Image.Child = new TextBlock { Text = ErrorText(error), TextWrapping = TextWrapping.Wrap };
+                }
+            }
+            while (live.Count > 0)
+            {
+                await Task.Delay(1000, token);
+                foreach (int index in live.Keys.ToArray())
+                {
+                    token.ThrowIfCancellationRequested();
+                    var previous = live[index];
+                    string current = State(previous.Scene);
+                    if (current == previous.State) { continue; }
+                    var refreshed = await model.RenderThumbnailAsync(previous.Scene, canvas, false, token);
+                    token.ThrowIfCancellationRequested();
+                    if (refreshed.Image is ImageSource image)
+                    { cards[index].Image.Child = new Image { Source = image, Stretch = Stretch.Uniform }; }
+                    else if (refreshed.Error is { } failure)
+                    { cards[index].Image.Child = new TextBlock { Text = ErrorText(failure), TextWrapping = TextWrapping.Wrap }; }
+                    else { continue; }
+                    live[index] = (previous.Scene, current);
                 }
             }
         }

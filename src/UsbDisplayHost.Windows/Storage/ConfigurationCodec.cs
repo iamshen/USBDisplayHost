@@ -12,7 +12,7 @@ internal static class ConfigurationCodec
     public static ProfileData Encode(DeviceProfile profile) => new(profile.DeviceKey.Value,
         Encode(profile.Content), new SettingsData(profile.Settings.Rotation,
             profile.Settings.FramesPerSecond, profile.Settings.JpegQuality),
-        profile.ConfirmedBrightness, profile.PowerIntent);
+        profile.ConfirmedBrightness, profile.PowerIntent, profile.ControlOnly);
 
     public static DraftData Encode(ThemeDraft draft) => new(draft.DeviceKey?.Value, draft.Revision, Encode(draft.Content));
     public static DeviceSettingsDraftData Encode(DeviceSettingsDraft draft) => new("device-settings",
@@ -46,7 +46,7 @@ internal static class ConfigurationCodec
         }
 
         return new OperationResult<DeviceProfile>.Success(new DeviceProfile(expectedKey,
-            content.Value, validSettings.Value, data.ConfirmedBrightness, data.PowerIntent));
+            content.Value, validSettings.Value, data.ConfirmedBrightness, data.PowerIntent, data.ControlOnly));
     }
 
     public static OperationResult<ThemeDraft> DecodeDraft(JsonElement payload, DeviceKey? expectedKey)

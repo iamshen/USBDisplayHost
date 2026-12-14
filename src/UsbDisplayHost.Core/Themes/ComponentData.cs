@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace UsbDisplayHost.Core.Themes;
 
-public sealed record ComponentKey(string Source, string Channel, string Account = "", string Model = "", string ObjectId = "")
+public sealed record ComponentKey(string Source, string Channel, string Account = "", string Model = "", string ObjectId = "", string Platform = "")
 {
     public static string? ChannelFor(ThemeElementKind kind) => kind switch
     {
@@ -20,6 +20,7 @@ public sealed record ComponentKey(string Source, string Channel, string Account 
 
     public bool IsValid() => ValidAlias(Source) && Channel is not null && Enum.GetValues<ThemeElementKind>().Any(k => ChannelFor(k) == Channel)
         && (Account == "" ? Channel is not ("quota.snapshot" or "social.followers" or "video.views") : ValidAlias(Account))
+        && (Platform == "" || Channel is "social.followers" or "video.views" && ValidAlias(Platform))
         && (Model == "" || ValidAlias(Model)) && (ObjectId == "" ? Channel != "video.views" : ValidAlias(ObjectId));
 
     public static bool ValidAlias(string value) => value is { Length: > 0 and <= 64 }
@@ -70,7 +71,22 @@ public sealed class ComponentData(TimeProvider clock)
                 if (!last.Value.Disconnected && value.ObservedAt - last.Value.ObservedAt < TimeSpan.FromSeconds(last.Value.TtlSeconds))
                 { trend = last.Trend; }
             }
-            else if (latest.Count >= 512) { return false; }
+            else
+            {
+                var owned = latest.Values.Where(x => x.Value.Key.Source == value.Key.Source
+                    && x.Value.Key.Channel == value.Key.Channel).ToArray();
+                // 优先保留过期读数供界面标识，只有需要腾出空间时才移除。
+                bool fullGrant = owned.Length >= 64;
+                if (fullGrant || latest.Count >= 512)
+                {
+                    var victim = (fullGrant ? owned.AsEnumerable() : latest.Values.AsEnumerable())
+                        .Select(x => x.Value)
+                        .Where(x => x.Disconnected || now - x.ObservedAt >= TimeSpan.FromSeconds(x.TtlSeconds))
+                        .MinBy(x => x.ObservedAt);
+                    if (victim is null) { return false; }
+                    latest.Remove(victim.Key);
+                }
+            }
             if (value.Views is { } views) { trend = (trend.Length >= 32 ? trend.RemoveAt(0) : trend).Add(views); }
             latest[value.Key] = (value, trend);
             Interlocked.Increment(ref version);

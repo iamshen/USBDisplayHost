@@ -355,7 +355,7 @@ public sealed class ThemeApplicationService(DeviceKey deviceKey, DeviceCoordinat
     };
 
     private static bool SameThemeAndSettings(DeviceProfile profile, DeviceProfile? other) =>
-        other is not null && profile.DeviceKey == other.DeviceKey && profile.Content == other.Content && profile.Settings == other.Settings;
+        other is not null && profile.DeviceKey == other.DeviceKey && profile.Content == other.Content && profile.Settings == other.Settings && profile.ControlOnly == other.ControlOnly;
 
     private static OperationResult<T> Failed<T>(string code, string reason) => new OperationResult<T>.Failure(
         AppError.Create(code, reason, "请等待当前操作结束并核实设备与恢复配置"));
