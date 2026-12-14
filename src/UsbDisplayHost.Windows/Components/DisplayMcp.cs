@@ -17,8 +17,8 @@ public static class DisplayMcp
             "disconnected":{"type":"boolean","description":"断开时仅提交公共字段和完整绑定标识"},
             "account":{"$ref":"#/$defs/alias"},"model":{"$ref":"#/$defs/alias"},"objectId":{"$ref":"#/$defs/alias"},
             "platform":{"$ref":"#/$defs/alias"},
-            "windows":{"type":"array","minItems":1,"maxItems":12,"items":{
-              "type":"object","required":["period"],"oneOf":[{"required":["remainingPct"]},{"required":["remaining"]}],
+            "windows":{"type":"array","maxItems":12,"items":{
+              "type":"object","required":["period"],"oneOf":[{"required":["remainingPct"],"not":{"required":["limit"]}},{"required":["remaining"],"not":{"required":["remainingPct"]}}],
               "properties":{"period":{"$ref":"#/$defs/alias"},"remainingPct":{"type":"number","minimum":0,"maximum":100},
                 "remaining":{"$ref":"#/$defs/count"},"limit":{"type":"integer","minimum":1},"resetAt":{"type":"string","format":"date-time"}},
               "additionalProperties":false}},
@@ -37,9 +37,9 @@ public static class DisplayMcp
             "text":{"$ref":"#/$defs/text"}
           },
           "$defs":{
-            "alias":{"type":"string","minLength":1,"maxLength":64},
+            "alias":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[\\p{L}\\p{Nd}._-]+$"},
             "count":{"type":"integer","minimum":0},
-            "text":{"type":"string","minLength":1,"maxLength":120}
+            "text":{"type":"string","minLength":1,"maxLength":120,"pattern":"^(?=.*\\S)[^\\u0000-\\u001F\\u007F-\\u009F]+$"}
           },
           "allOf":[
             {"if":{"properties":{"channel":{"const":"quota.snapshot"}}},"then":{"required":["account"]}},
@@ -49,7 +49,7 @@ public static class DisplayMcp
           ],
           "anyOf":[
             {"required":["disconnected"],"properties":{"disconnected":{"const":true}}},
-            {"properties":{"channel":{"const":"quota.snapshot"}},"anyOf":[{"required":["windows"]},{"required":["balance"]},{"required":["today"]}]},
+            {"properties":{"channel":{"const":"quota.snapshot"}},"anyOf":[{"required":["windows"],"properties":{"windows":{"minItems":1}}},{"required":["balance"]},{"required":["today"]}]},
             {"properties":{"channel":{"const":"agent.status"}},"required":["tool","summary","status"]},
             {"properties":{"channel":{"const":"tasks.today"}},"required":["items"]},
             {"properties":{"channel":{"const":"weather.now"}},"required":["city","condition","temperature","unit"]},

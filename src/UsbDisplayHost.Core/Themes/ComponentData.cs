@@ -51,6 +51,8 @@ public sealed class ComponentData(TimeProvider clock)
 {
     private readonly object sync = new();
     private readonly Dictionary<ComponentKey, (ComponentSnapshot Value, ImmutableArray<long> Trend)> latest = [];
+    // 迟到事件最多仍有 24 小时有效期，回收读数后保留这段时间内的排序依据。
+    private readonly Dictionary<ComponentKey, DateTimeOffset> retired = [];
     private long version;
     public long Version => Interlocked.Read(ref version);
 
@@ -73,6 +75,8 @@ public sealed class ComponentData(TimeProvider clock)
             }
             else
             {
+                if (retired.TryGetValue(value.Key, out var highWater) && value.ObservedAt <= highWater)
+                { return false; }
                 var owned = latest.Values.Where(x => x.Value.Key.Source == value.Key.Source
                     && x.Value.Key.Channel == value.Key.Channel).ToArray();
                 // 优先保留过期读数供界面标识，只有需要腾出空间时才移除。
@@ -84,10 +88,22 @@ public sealed class ComponentData(TimeProvider clock)
                         .Where(x => x.Disconnected || now - x.ObservedAt >= TimeSpan.FromSeconds(x.TtlSeconds))
                         .MinBy(x => x.ObservedAt);
                     if (victim is null) { return false; }
+                    foreach (var key in retired.Where(x => now - x.Value >= TimeSpan.FromDays(1)).Select(x => x.Key).ToArray())
+                    { retired.Remove(key); }
+                    if (now - victim.ObservedAt < TimeSpan.FromDays(1))
+                    {
+                        bool SameGrant(ComponentKey key) => key.Source == victim.Key.Source && key.Channel == victim.Key.Channel;
+                        if (retired.Count >= 1024 && !retired.ContainsKey(value.Key)
+                            || retired.Keys.Count(SameGrant) >= 128 && !(SameGrant(value.Key) && retired.ContainsKey(value.Key)))
+                        { return false; }
+                        retired.Remove(value.Key);
+                        retired[victim.Key] = victim.ObservedAt;
+                    }
                     latest.Remove(victim.Key);
                 }
             }
             if (value.Views is { } views) { trend = (trend.Length >= 32 ? trend.RemoveAt(0) : trend).Add(views); }
+            retired.Remove(value.Key);
             latest[value.Key] = (value, trend);
             Interlocked.Increment(ref version);
             return true;
@@ -98,6 +114,7 @@ public sealed class ComponentData(TimeProvider clock)
     {
         lock (sync)
         {
+            foreach (var key in retired.Keys.Where(k => k.Source == source && k.Channel == channel).ToArray()) { retired.Remove(key); }
             foreach (var key in latest.Keys.Where(k => k.Source == source && k.Channel == channel).ToArray()) { latest.Remove(key); }
             Interlocked.Increment(ref version);
         }
@@ -116,6 +133,8 @@ public sealed class ComponentData(TimeProvider clock)
     {
         lock (sync)
         {
+            if (key is { Channel: "social.followers" or "video.views", Platform: "" })
+            { return new(["请在数据源中选择平台"], [], false); }
             if (key is null || !latest.TryGetValue(key, out var entry) || entry.Value.Disconnected)
             { return new(["不可用"], [], false); }
             var data = entry.Value;
