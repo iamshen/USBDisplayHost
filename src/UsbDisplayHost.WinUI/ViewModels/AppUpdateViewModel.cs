@@ -47,18 +47,18 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     public string StatusText => snapshot.State switch
     {
         AppUpdateState.Unavailable => updatedVersion is not null ? $"已更新至 {updatedVersion}"
-            : unavailableStatus ?? "开发或便携构建不支持应用内更新，请下载并安装完整版本。",
-        AppUpdateState.Checking => "正在检查 GitHub Release",
-        AppUpdateState.UpToDate => updatedVersion is null ? "未发现更高的已发布版本" : $"已更新至 {updatedVersion}",
+            : unavailableStatus ?? "当前版本需使用安装包更新。",
+        AppUpdateState.Checking => "正在检查更新…",
+        AppUpdateState.UpToDate => updatedVersion is null ? "已是最新版本" : $"已更新至 {updatedVersion}",
         AppUpdateState.Available => $"发现新版本 {snapshot.TargetVersion}",
         AppUpdateState.Downloading => snapshot.TotalBytes is > 0
             ? $"正在下载 {snapshot.TargetVersion} · {Size(snapshot.DownloadedBytes)} / {Size(snapshot.TotalBytes.Value)}"
             : $"正在下载 {snapshot.TargetVersion} · {Size(snapshot.DownloadedBytes)}",
         AppUpdateState.Verifying => "正在校验更新包",
-        AppUpdateState.ReadyToInstall => $"{snapshot.TargetVersion} 已准备好，可现在安装或稍后操作",
-        AppUpdateState.Installing => "正在交接安装",
+        AppUpdateState.ReadyToInstall => $"{snapshot.TargetVersion} 已准备好安装",
+        AppUpdateState.Installing => "正在准备安装…",
         AppUpdateState.Failed => "更新未完成，可重试",
-        _ => updatedVersion is null ? "尚未检查更新" : $"已更新至 {updatedVersion}"
+        _ => updatedVersion is null ? "" : $"已更新至 {updatedVersion}"
     };
     public bool IsProgressVisible => snapshot.State is AppUpdateState.Downloading or AppUpdateState.Verifying;
     public bool IsIndeterminate => snapshot.State == AppUpdateState.Verifying || snapshot.TotalBytes is not > 0;

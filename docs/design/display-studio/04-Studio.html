@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>编辑 · 面板像素和图层</title>
+</head>
+<body>
+<style>*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}body,button{font:15px "Segoe UI","Microsoft YaHei",sans-serif}header,nav,.row,.bar,footer{display:flex;align-items:center;gap:14px}header{height:62px;background:#111316;padding:0 26px;gap:38px}nav{gap:6px}button{color:inherit;border:0;background:#30343b;padding:10px 18px;border-radius:7px;font-weight:500}nav button,.quiet{background:transparent;color:#bec4cb}.on{background:#30343b;color:white}.primary{background:#d3f785;color:#1a2711;font-weight:650}.grow{flex:1}.muted,small{color:#b2b9c2}small{font-size:13px}.lime{color:#d3f785}h1{font-size:28px;letter-spacing:-.6px}h2{font-size:20px}h3{font-size:16px}main{padding:30px 40px}.bar{justify-content:space-between}p{line-height:1.65;color:#bec4cc}.row{padding:19px 0;border-bottom:1px solid #34383e}.panel{background:#21242a;border-radius:13px;padding:24px}.field{background:#121418;border:1px solid #484d54;border-radius:6px;padding:10px 14px;min-width:100px}.face{position:relative;overflow:hidden;border-radius:7px;text-align:center;isolation:isolate;font-variant-numeric:tabular-nums;line-height:1}.face img,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.shade{z-index:-1;background:linear-gradient(#06101d88,transparent 63%,#0007)}.face strong{display:block;font-weight:500}.caption{margin-top:9px;font-size:15px}.rail{width:225px;background:#1d2025;padding:22px}.block{padding:14px 12px;border-radius:7px}.line{height:5px;border-radius:3px;background:#444951;margin:12px 0}.line div{height:100%;background:#cff587;border-radius:3px}footer{position:absolute;bottom:0;left:0;right:0;height:74px;padding:0 36px;border-top:1px solid #36393e;background:#1b1e22}header{height:76px;position:relative;justify-content:center;padding:16px 0 0;background:transparent}header nav{height:48px;padding:6px 8px 6px 6px;gap:4px;border-radius:30px;background:#30394d;box-shadow:inset 0 1px #ffffff0d}header nav button{height:36px;min-width:72px;padding:0 20px;border-radius:22px;color:#d4d9e5;font-size:14px}header nav button.on{background:#fafafd;color:#1f2531;font-weight:600;box-shadow:0 1px 4px #0002}header nav button:focus-visible{outline:2px solid white;outline-offset:2px}.monitor{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#1b2130;margin-right:4px}.win{position:absolute;right:16px;top:6px;color:#c9ced8;font:14px Segoe UI;word-spacing:28px}.layer,.prop,.pair,.color{display:flex;align-items:center;justify-content:space-between}.layer{width:100%;margin:6px 0;padding:13px}.prop{min-height:48px}.color{gap:14px;font:14px Consolas;text-transform:uppercase}.color input[type=color]{width:44px;height:34px;padding:0;border:none;background:transparent;cursor:pointer}input[type=number]{width:91px;border:1px solid #414751;border-radius:6px;background:#121418;color:#fafafa;padding:8px;font:15px Consolas}.track{height:.28em;margin:.3em 0;background:#ffffff42;border-radius:4px}.track div{height:100%;border-radius:4px}.grip{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:17px;height:17px;touch-action:none}.grip:after{content:"";width:8px;height:8px;border:1px solid #172016;background:#e0ffa2;border-radius:50%}.grip:hover:after{background:white}.pick{height:66px;text-align:left;padding:8px 14px}.pick:hover,.layer:hover{outline:1px solid #d3f785}.data{border-bottom:1px solid #393e46;padding:15px 0}summary,button{cursor:pointer}button:disabled{opacity:.4}button:focus-visible,input:focus-visible{outline:2px solid #d3f785}</style>
+<div style="width:1164px;height:812px;background:#17191d;color:#f5f6f7;position:relative;overflow:hidden">
+<header>
+<nav aria-label="页面导航">
+<span class="monitor" role="img" aria-label="F101　·　已连接" title="F101　·　已连接">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f1f4ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="2" y="3" width="20" height="13" rx="2"/>
+<path d="M12 16v4m-5 0h10"/>
+<path d="m8 9 3 3 5-6"/>
+</svg>
+</span>
+<button class="">屏幕</button>
+<button class="on" aria-current="page">主题</button>
+<button class="">诊断</button>
+<button class="">偏好设置</button>
+</nav>
+<span class="win">─ □ ×</span>
+</header>
+<div class="bar" style="height:58px;padding:0 24px;border-bottom:1px solid #30333b">
+<a href="Main.html" style="color:#c5c9d0;text-decoration:none">‹　主题库</a>
+<b>弦光</b>
+<button class="quiet" disabled="">撤销</button>
+<button class="quiet" disabled="">重做</button>
+<span class="grow">
+</span>
+<button class="quiet">预览</button>
+<button>保存副本</button>
+<button class="primary">应用</button>
+</div>
+<div style="display:flex;height:678px">
+<aside style="width:202px;background:#1d2025;padding:18px 12px;overflow:auto">
+<div class="bar" style="margin:0 6px 18px">
+<b>图层</b>
+<button style="padding:9px 12px">＋ 组件</button>
+</div>
+<button class="layer" style="background:transparent">
+<span>AI 额度</span>
+</button>
+<button class="layer" style="background:#383f4b">
+<span>时间</span>
+<span>✓</span>
+</button>
+<button class="layer" style="background:transparent">
+<span>日期</span>
+</button>
+<small style="display:block;padding:20px 14px">背景　弦光</small>
+</aside>
+<div style="width:636px;background:#101215">
+<div style="height:612px;overflow:auto;display:flex;background:radial-gradient(#282b31 1px,transparent 1px) 0 0/16px 16px;padding:14px">
+<div style="position:relative;margin:auto;flex:none;width:216px;height:576px;user-select:none">
+<img alt="" src="assets/弦光背景.png" draggable="false" style="width:100%;height:100%;border-radius:5px;pointer-events:none">
+<div class="widget" role="group" aria-label="AI 额度" tabIndex="0" style="position:absolute;left:16.56px;top:21.6px;width:182.88px;height:228.24px;outline:none;color:white;font-size:15.84px;cursor:move;touch-action:none">
+<div style="display:flex;justify-content:center;align-items:center;overflow:hidden;width:100%;height:100%;background:rgba(6,10,36,.38);backdrop-filter:blur(7px);border-radius:10px;text-shadow:0 1px 4px #080c2080;pointer-events:none">
+
+
+<div style="width:100%;padding:0 .8em;line-height:1.25">
+<div class="pair">
+<b>Codex</b>
+<span style="font-size:.82em">剩余</span>
+</div>
+<div class="pair" style="margin-top:.65em">5 小时<b style="font-size:1.42em">18%</b>
+</div>
+<div class="track">
+<div style="width:18%;background:#ffb976">
+</div>
+</div>
+<div style="font-size:.79em">17:10 重置</div>
+<div class="pair" style="margin-top:.6em">7 天<b style="font-size:1.42em">62%</b>
+</div>
+<div class="track">
+<div style="width:62%;background:#affbd6">
+</div>
+</div>
+<div style="font-size:.79em">周一 09:00 重置</div>
+<div style="margin-top:1em;font-size:.8em">今日　640k tokens</div>
+</div>
+</div>
+</div>
+<div class="widget" role="group" aria-label="时间" tabIndex="0" style="position:absolute;left:10.08px;top:417.6px;width:195.84px;height:85.68px;outline:1.5px solid #d3f785;color:white;font-size:67.68px;cursor:move;touch-action:none">
+<div style="display:flex;justify-content:center;align-items:center;overflow:hidden;width:100%;height:100%;background:transparent;backdrop-filter:none;border-radius:10px;text-shadow:0 1px 4px #080c2080;pointer-events:none">
+<span style="font-weight:300;white-space:nowrap;line-height:1">15:36</span>
+
+</div>
+<span class="grip" style="left:0%;top:0%;cursor:">
+</span>
+<span class="grip" style="left:0%;top:50%;cursor:">
+</span>
+<span class="grip" style="left:0%;top:100%;cursor:">
+</span>
+<span class="grip" style="left:50%;top:0%;cursor:">
+</span>
+<span class="grip" style="left:50%;top:100%;cursor:">
+</span>
+<span class="grip" style="left:100%;top:0%;cursor:">
+</span>
+<span class="grip" style="left:100%;top:50%;cursor:">
+</span>
+<span class="grip" style="left:100%;top:100%;cursor:">
+</span>
+</div>
+<div class="widget" role="group" aria-label="日期" tabIndex="0" style="position:absolute;left:21.6px;top:507.6px;width:172.8px;height:38.88px;outline:none;color:white;font-size:15.84px;cursor:move;touch-action:none">
+<div style="display:flex;justify-content:center;align-items:center;overflow:hidden;width:100%;height:100%;background:transparent;backdrop-filter:none;border-radius:10px;text-shadow:0 1px 4px #080c2080;pointer-events:none">
+<span style="font-weight:300;white-space:nowrap;line-height:1">SAT  12  DEC</span>
+
+</div>
+</div>
+</div>
+</div>
+<div class="bar" style="padding:10px 18px">
+<button>竖屏　600 × 1600　↻</button>
+<small>示例数据</small>
+<div style="display:flex">
+<button class="quiet" aria-label="缩小">−</button>
+<button title="适合窗口">36%</button>
+<button class="quiet" aria-label="放大">＋</button>
+</div>
+</div>
+</div>
+<aside style="width:326px;background:#1d2025;padding:20px 22px;overflow:auto">
+<div class="bar">
+<h2>时间</h2>
+<button class="quiet">复制</button>
+<button class="quiet" style="color:#ffb6ab">移除</button>
+</div>
+
+
+<h3 style="margin:22px 0 6px">外观</h3>
+<label class="prop">背景颜色<span class="color">#080e29<input aria-label="背景颜色" type="color" value="#080e29">
+</span>
+</label>
+<label style="display:block;margin:10px 0 14px">
+<span class="bar">背景透明度<output>100%</output>
+</span>
+<input aria-label="背景透明度" type="range" min="0" max="100" value="100" style="width:100%;margin:12px 0 0;accent-color:#d3f785">
+</label>
+<label class="prop">文字颜色<span class="color">#ffffff<input aria-label="文字颜色" type="color" value="#ffffff">
+</span>
+</label>
+<label class="prop">字号<span class="color">
+<input type="number" aria-label="字号" min="12" max="360" value="188">px</span>
+</label>
+<div class="bar" style="margin:22px 0 16px">
+<h3>位置与尺寸</h3>
+<small>px</small>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+<label class="pair">X<input type="number" aria-label="X" value="28">
+</label>
+<label class="pair">Y<input type="number" aria-label="Y" value="1160">
+</label>
+<label class="pair">宽<input type="number" aria-label="宽" value="544">
+</label>
+<label class="pair">高<input type="number" aria-label="高" value="238">
+</label>
+</div>
+</aside>
+</div>
+
+</div>
+</body>
+</html>

@@ -7,6 +7,8 @@ public sealed partial class DevicesPageViewModel
 {
     private Task? statusSampling;
     private bool queryingStatus;
+    internal bool IsSamplingStatus => queryingStatus;
+    internal event Action? StatusSampled;
 
     private async Task SampleDeviceStateAsync()
     {
@@ -15,10 +17,10 @@ public sealed partial class DevicesPageViewModel
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
             while (await timer.WaitForNextTickAsync(lifetime.Token))
             {
-                if (stopping || protocol is null || !CanControlProtocol() || protocol.HasPendingResources) { continue; }
+                await ConnectAvailableAsync();
+                if (stopping || protocol is null || !CanControlProtocol() || editingBrightness || protocol.HasPendingResources) { continue; }
                 queryingStatus = true;
                 var before = coordinator.Current;
-                RefreshProtocolActions();
                 try
                 {
                     var result = await protocol.QueryStateAsync(lifetime.Token);
@@ -27,7 +29,11 @@ public sealed partial class DevicesPageViewModel
                     if (result is OperationResult<Unit>.Failure failure) { ProtocolErrorText = Describe(failure.Error); }
                     else if (result is OperationResult<Unit>.Unknown unknown) { ProtocolErrorText = Describe(unknown.Error); }
                 }
-                finally { queryingStatus = false; RefreshProtocolActions(); }
+                finally
+                {
+                    queryingStatus = false;
+                    StatusSampled?.Invoke();
+                }
             }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }

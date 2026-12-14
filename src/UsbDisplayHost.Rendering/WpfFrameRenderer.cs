@@ -18,15 +18,26 @@ namespace UsbDisplayHost.Rendering;
 public sealed class WpfFrameRenderer : IFrameRenderer
 {
     private readonly IAssetStore assets;
+    private readonly Dictionary<FramePurpose, (string Id, long Start)> playback = [];
+
+    private TimeSpan PlaybackTime(FramePurpose purpose, string id)
+    {
+        if (!playback.TryGetValue(purpose, out var current) || current.Id != id)
+        {
+            playback[purpose] = (id, timeProvider.GetTimestamp());
+            return TimeSpan.Zero;
+        }
+        return timeProvider.GetElapsedTime(current.Start);
+    }
     private readonly TimeProvider timeProvider;
     private readonly ScenePainter painter;
     private readonly LatestRenderScheduler scheduler;
 
-    public WpfFrameRenderer(IAssetStore assets, TimeProvider timeProvider, IErrorReporter errorReporter)
+    public WpfFrameRenderer(IAssetStore assets, TimeProvider timeProvider, IErrorReporter errorReporter, ComponentData? components = null)
     {
         this.assets = assets;
         this.timeProvider = timeProvider;
-        painter = new ScenePainter(timeProvider);
+        painter = new ScenePainter(timeProvider, components);
         scheduler = new LatestRenderScheduler(Render, errorReporter);
     }
 
@@ -64,7 +75,9 @@ public sealed class WpfFrameRenderer : IFrameRenderer
             if (sourceResult is not OperationResult<Stream>.Success source) { return new OperationResult<EncodedFrame>.Cancelled(); }
             using (source.Value)
             {
-                var decoded = WpfImageLoader.Load(source.Value, cancellationToken);
+                using var frame = request.Content.HasVideo
+                    ? VideoLoop.ReadFrame(source.Value, PlaybackTime(request.Purpose, assetId)) : null;
+                var decoded = WpfImageLoader.Load(frame ?? source.Value, cancellationToken);
                 if (decoded is OperationResult<DecodedImage>.Failure failure)
                 {
                     return new OperationResult<EncodedFrame>.Failure(failure.Error);
@@ -73,9 +86,7 @@ public sealed class WpfFrameRenderer : IFrameRenderer
             }
         }
 
-        bool sideways = request.Settings.Rotation is DisplayRotation.Degrees90 or DisplayRotation.Degrees270;
-        double logicalWidth = sideways ? request.Height : request.Width;
-        double logicalHeight = sideways ? request.Width : request.Height;
+        var canvas = SceneCanvas.FromPanel(request.Width, request.Height, request.Settings.Rotation);
         var visual = new DrawingVisual();
         using (var drawing = visual.RenderOpen())
         {
@@ -88,7 +99,7 @@ public sealed class WpfFrameRenderer : IFrameRenderer
                 _ => throw new InvalidDataException("Invalid display rotation.")
             };
             drawing.PushTransform(new MatrixTransform(rotation));
-            painter.Paint(drawing, request, logicalWidth, logicalHeight, image);
+            painter.Paint(drawing, request, canvas.Width, canvas.Height, image);
             drawing.Pop();
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -112,7 +123,7 @@ public sealed class WpfFrameRenderer : IFrameRenderer
             if (output.HasExceededLimit) { continue; }
             return new OperationResult<EncodedFrame>.Success(new EncodedFrame(
                 ImmutableArray.CreateRange(output.ToArray()), request.Width, request.Height,
-                timeProvider.GetTimestamp(), request.Context, request.FrameNumber, request.Purpose));
+                timeProvider.GetTimestamp(), request.Context, request.FrameNumber, request.Purpose) { Rotation = request.Settings.Rotation });
         }
         return Invalid("所有画质尝试均超过设备帧长限制，请调整图片或主题内容");
     }

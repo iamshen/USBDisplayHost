@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>接入设计 · 本地 API 与 MCP</title>
+</head>
+<body>
+<style>*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}body,button{font:15px "Segoe UI","Microsoft YaHei",sans-serif}header,nav,.row,.bar,footer{display:flex;align-items:center;gap:14px}header{height:62px;background:#111316;padding:0 26px;gap:38px}nav{gap:6px}button{color:inherit;border:0;background:#30343b;padding:10px 18px;border-radius:7px;font-weight:500}nav button,.quiet{background:transparent;color:#bec4cb}.on{background:#30343b;color:white}.primary{background:#d3f785;color:#1a2711;font-weight:650}.grow{flex:1}.muted,small{color:#b2b9c2}small{font-size:13px}.lime{color:#d3f785}h1{font-size:28px;letter-spacing:-.6px}h2{font-size:20px}h3{font-size:16px}main{padding:30px 40px}.bar{justify-content:space-between}p{line-height:1.65;color:#bec4cc}.row{padding:19px 0;border-bottom:1px solid #34383e}.panel{background:#21242a;border-radius:13px;padding:24px}.field{background:#121418;border:1px solid #484d54;border-radius:6px;padding:10px 14px;min-width:100px}.face{position:relative;overflow:hidden;border-radius:7px;text-align:center;isolation:isolate;font-variant-numeric:tabular-nums;line-height:1}.face img,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.shade{z-index:-1;background:linear-gradient(#06101d88,transparent 63%,#0007)}.face strong{display:block;font-weight:500}.caption{margin-top:9px;font-size:15px}.rail{width:225px;background:#1d2025;padding:22px}.block{padding:14px 12px;border-radius:7px}.line{height:5px;border-radius:3px;background:#444951;margin:12px 0}.line div{height:100%;background:#cff587;border-radius:3px}footer{position:absolute;bottom:0;left:0;right:0;height:74px;padding:0 36px;border-top:1px solid #36393e;background:#1b1e22}header{height:76px;position:relative;justify-content:center;padding:16px 0 0;background:transparent}header nav{height:48px;padding:6px 8px 6px 6px;gap:4px;border-radius:30px;background:#30394d;box-shadow:inset 0 1px #ffffff0d}header nav button{height:36px;min-width:72px;padding:0 20px;border-radius:22px;color:#d4d9e5;font-size:14px}header nav button.on{background:#fafafd;color:#1f2531;font-weight:600;box-shadow:0 1px 4px #0002}header nav button:focus-visible{outline:2px solid white;outline-offset:2px}.monitor{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#1b2130;margin-right:4px}.win{position:absolute;right:16px;top:6px;color:#c9ced8;font:14px Segoe UI;word-spacing:28px}</style>
+<div style="width:1164px;height:812px;background:#17191d;color:#f5f6f7;position:relative;overflow:hidden">
+<header>
+<nav aria-label="页面导航">
+<span class="monitor" role="img" aria-label="F101　·　已连接" title="F101　·　已连接">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f1f4ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="2" y="3" width="20" height="13" rx="2"/>
+<path d="M12 16v4m-5 0h10"/>
+<path d="m8 9 3 3 5-6"/>
+</svg>
+</span>
+<button class="">屏幕</button>
+<button class="on" aria-current="page">主题</button>
+<button class="">诊断</button>
+<button class="">偏好设置</button>
+</nav>
+<span class="win">─ □ ×</span>
+</header>
+<main style="padding:34px 50px">
+<div class="bar">
+<h1>本机数据接入</h1>
+<small>接口提案　/　示例数据</small>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1.08fr;gap:48px;margin-top:29px">
+<section>
+<h2>写入方式</h2>
+<div class="row">
+<b style="width:82px">MCP</b>
+<span>display.publish　·　stdio</span>
+</div>
+<div class="row">
+<b style="width:82px">HTTP</b>
+<span>POST /v1/events　·　仅本机</span>
+</div>
+<h2 style="margin:29px 0 5px">数据通道</h2>
+<div class="row">
+<span class="grow">Agent 状态</span>
+<small>agent.status</small>
+</div>
+<div class="row">
+<span class="grow">AI 额度</span>
+<small>quota.snapshot</small>
+</div>
+<div class="row">
+<span class="grow">待办</span>
+<small>tasks.today</small>
+</div>
+<div class="row">
+<span class="grow">天气与温度</span>
+<small>weather.now　/　sensor.temp</small>
+</div>
+<div class="row">
+<span class="grow">粉丝与播放量</span>
+<small>social.followers　/　video.views</small>
+</div>
+<div class="row">
+<span class="grow">构建进度</span>
+<small>build.progress</small>
+</div>
+</section>
+<section>
+<h2 style="margin-bottom:16px">额度快照</h2>
+<pre style="background:#101317;color:#c8eda1;font:15px/1.35 Consolas;padding:22px 26px;margin:0;border-radius:12px">{
+  "channel": "quota.snapshot",
+  "account": "codex.work",
+  "observedAt": "2026-12-12T15:36:00+08:00",
+  "ttlSeconds": 300,
+  "windows": [
+    {"period":"5h", "remainingPct":18,
+     "resetAt":"2026-12-12T17:10:00+08:00"},
+    {"period":"7d", "remainingPct":62,
+     "resetAt":"2026-12-14T09:00:00+08:00"}
+  ],
+  "today":{"date":"2026-12-12","tokens":640000}
+}</pre>
+<h3 style="margin:20px 0 6px">更新与失效</h3>
+<p>按账户和模型保留最新快照。按次返回剩余次数，预付 API 返回余额和币种。无明确上限不推算剩余比例，超时显示过期。</p>
+<h3 style="margin:19px 0 6px">授权边界</h3>
+<p>按来源与通道授权写入。平台凭据留在采集端，副屏只收展示字段。待确认事项回到原工具处理。</p>
+</section>
+</div>
+</main>
+</div>
+</body>
+</html>

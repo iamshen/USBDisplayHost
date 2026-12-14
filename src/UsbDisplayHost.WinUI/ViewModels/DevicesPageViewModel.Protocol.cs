@@ -34,22 +34,28 @@ public sealed partial class DevicesPageViewModel
     private bool CanControlProtocol() => !stopping && !IsProtocolBusy && !queryingStatus && protocol is not null && !sessions.IsBusy
         && !IsSelecting && !IsDisconnecting && !IsRetryingPendingSave && !IsChangingStreaming
         && coordinator.Current is { Connection: ConnectionState.Ready, PendingOperationId: null };
-    private bool CanThemeControl() => CanControlProtocol() && coordinator.Current.Mode == DeviceMode.Theme;
-    private bool CanApplyBrightness() => CanThemeControl() && int.TryParse(BrightnessValue, out int value) && value is >= 0 and <= 100;
+    private bool CanWrite(DeviceAction action) => CanControlProtocol() && protocol?.HasPendingSave == false
+        && OperationAvailability.Evaluate(coordinator.Current, action) is OperationResult<Unit>.Success;
+    private bool CanSleep() => CanWrite(DeviceAction.SetPower)
+        && coordinator.Current is { Mode: DeviceMode.Theme, Power: PowerState.On };
+    private bool CanWake() => CanWrite(DeviceAction.SetPower)
+        && coordinator.Current is { Mode: DeviceMode.Theme, Power: PowerState.Off };
+    private bool CanApplyBrightness() => CanAdjustBrightness && int.TryParse(BrightnessValue, out int value) && value is >= 0 and <= 100
+        && (brightnessRunning || value != coordinator.Current.ObservedBrightness);
     private bool CanRetryProtocolSave() => !stopping && !IsProtocolBusy && protocol?.HasPendingSave == true;
-    private bool CanSwitchTheme() => CanControlProtocol()
-        && coordinator.Current is { Mode: DeviceMode.SecondaryDisplay, Power: not PowerState.Off };
-    private bool CanSwitchScreen() => CanControlProtocol()
-        && coordinator.Current is { Mode: DeviceMode.Theme, Power: not PowerState.Off };
+    private bool CanSwitchTheme() => CanWrite(DeviceAction.SwitchMode)
+        && coordinator.Current is { Mode: DeviceMode.SecondaryDisplay, Power: PowerState.On };
+    private bool CanSwitchScreen() => CanWrite(DeviceAction.SwitchMode)
+        && coordinator.Current is { Mode: DeviceMode.Theme, Power: PowerState.On };
 
     [RelayCommand(CanExecute = nameof(CanConnectProtocol))]
-    private Task ConnectProtocolAsync() => RunProtocolAsync(() => protocol!.ConnectAsync(SelectedAdmission!, ProtocolToken), "设备协议已连接");
+    private Task ConnectProtocolAsync() => RunProtocolAsync(() => protocol!.ConnectAsync(SelectedAdmission!, ProtocolToken), "已连接");
     [RelayCommand(CanExecute = nameof(CanApplyBrightness))]
     private Task ApplyBrightnessAsync() => QueueBrightness(int.Parse(BrightnessValue));
-    [RelayCommand(CanExecute = nameof(CanThemeControl))]
+    [RelayCommand(CanExecute = nameof(CanSleep))]
     private Task SleepDisplayAsync() => RunProtocolAsync(() => protocol!.SetPowerAsync(false, ProtocolToken), "已熄屏");
-    [RelayCommand(CanExecute = nameof(CanThemeControl))]
-    private Task WakeDisplayAsync() => RunProtocolAsync(() => protocol!.SetPowerAsync(true, ProtocolToken), "已唤醒并发送当前内容");
+    [RelayCommand(CanExecute = nameof(CanWake))]
+    private Task WakeDisplayAsync() => RunProtocolAsync(() => protocol!.SetPowerAsync(true, ProtocolToken), "已唤醒");
     [RelayCommand(CanExecute = nameof(CanSwitchTheme))]
     private Task SwitchThemeAsync() => RunProtocolAsync(async () =>
     {
@@ -60,11 +66,13 @@ public sealed partial class DevicesPageViewModel
         if (before.DeviceKey != coordinator.Current.DeviceKey || before.SessionGeneration != coordinator.Current.SessionGeneration)
         { return new OperationResult<Unit>.Failure(AppError.Create("ModeConfirmationExpired", "确认期间设备会话已变化", "请重新选择设备后切换")); }
         return await protocol!.SwitchModeAsync(DeviceMode.Theme, ProtocolToken);
-    }, "主题模式已连接");
+    }, "已切换到主题模式");
     [RelayCommand(CanExecute = nameof(CanSwitchScreen))]
-    private Task SwitchScreenAsync() => RunProtocolAsync(() => protocol!.SwitchModeAsync(DeviceMode.SecondaryDisplay, ProtocolToken), "副屏模式已确认，桌面输出由显示驱动负责");
+    private Task SwitchScreenAsync() => RunProtocolAsync(() => protocol!.SwitchModeAsync(DeviceMode.SecondaryDisplay, ProtocolToken), "已切换到副屏");
     [RelayCommand(CanExecute = nameof(CanRetryProtocolSave))]
-    private Task RetryProtocolSaveAsync() => RunProtocolAsync(() => protocol!.RetrySaveAsync(ProtocolToken), "本地设置已保存");
+    private Task RetryProtocolSaveAsync() => RunProtocolAsync(() => protocol!.RetrySaveAsync(ProtocolToken), "已保存");
+
+    internal event Action<string>? OperationSucceeded;
 
     public AppError? ProtocolError { get; private set; }
 
@@ -83,7 +91,8 @@ public sealed partial class DevicesPageViewModel
                 OperationResult<Unit>.Unknown unknown => unknown.Error,
                 _ => null
             };
-            ProtocolText = result is OperationResult<Unit>.Success ? success : "操作未完成";
+            ProtocolText = string.Empty;
+            if (result is OperationResult<Unit>.Success && success.Length > 0) { OperationSucceeded?.Invoke(success); }
             ProtocolErrorText = ProtocolError is { } error ? Describe(error)
                 : result is OperationResult<Unit>.Cancelled ? "操作已取消，请核实当前设备状态" : string.Empty;
             if (coordinator.Current.ObservedBrightness is { } brightness) { BrightnessValue = brightness.ToString(); }
@@ -92,7 +101,7 @@ public sealed partial class DevicesPageViewModel
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             var report = reporter.Report(exception, "ProtocolWorkspace");
-            ProtocolText = "操作未完成"; ProtocolErrorText = $"请核对设备和诊断。错误编号：{report.ErrorId}";
+            ProtocolText = string.Empty; ProtocolErrorText = $"请核对设备和诊断。错误编号：{report.ErrorId}";
         }
         finally { protocolCancellation.Dispose(); protocolCancellation = null; IsProtocolBusy = false; RefreshProtocolActions(); }
     }

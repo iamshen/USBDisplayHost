@@ -12,7 +12,7 @@ internal static class ConfigurationCodec
     public static ProfileData Encode(DeviceProfile profile) => new(profile.DeviceKey.Value,
         Encode(profile.Content), new SettingsData(profile.Settings.Rotation,
             profile.Settings.FramesPerSecond, profile.Settings.JpegQuality),
-        profile.ConfirmedBrightness, profile.PowerIntent);
+        profile.ConfirmedBrightness, profile.PowerIntent, profile.ControlOnly);
 
     public static DraftData Encode(ThemeDraft draft) => new(draft.DeviceKey?.Value, draft.Revision, Encode(draft.Content));
     public static DeviceSettingsDraftData Encode(DeviceSettingsDraft draft) => new("device-settings",
@@ -46,7 +46,7 @@ internal static class ConfigurationCodec
         }
 
         return new OperationResult<DeviceProfile>.Success(new DeviceProfile(expectedKey,
-            content.Value, validSettings.Value, data.ConfirmedBrightness, data.PowerIntent));
+            content.Value, validSettings.Value, data.ConfirmedBrightness, data.PowerIntent, data.ControlOnly));
     }
 
     public static OperationResult<ThemeDraft> DecodeDraft(JsonElement payload, DeviceKey? expectedKey)
@@ -127,9 +127,11 @@ internal static class ConfigurationCodec
             "scene" when data.Elements is { } elements => new ThemeContent.Scene(data.Backdrop, data.Background, data.AssetId, elements),
             _ => null
         };
-        return content is not null && ThemeValidation.Validate(content) is OperationResult<Unit>.Success
-            ? new OperationResult<ThemeContent>.Success(content)
-            : Invalid<ThemeContent>();
+        if (content is null || ThemeValidation.Validate(content) is not OperationResult<Unit>.Success)
+        { return Invalid<ThemeContent>(); }
+        if (content is ThemeContent.Scene scene && scene.Elements.All(item => item.Id == Guid.Empty))
+        { content = scene.Upgrade(); }
+        return new OperationResult<ThemeContent>.Success(content);
     }
 
     private static OperationResult<T> Invalid<T>() => new OperationResult<T>.Failure(AppError.Create(

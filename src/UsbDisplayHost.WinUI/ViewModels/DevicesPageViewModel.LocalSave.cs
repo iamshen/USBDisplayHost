@@ -29,8 +29,8 @@ public sealed partial class DevicesPageViewModel
     {
         var pending = sessions.PendingSave;
         PendingSaveText = pending is null ? string.Empty
-            : $"设备 {pending.Context.DeviceKey.Value} · 修订 {pending.Context.ContentRevision} · 恢复配置"
-                + (pending.State == ThemeSaveState.Unknown ? "保存结果待核实" : "待本地保存");
+            : "恢复配置"
+                + (pending.State == ThemeSaveState.Unknown ? "保存结果待核实" : "待保存");
         PendingSaveErrorText = pending?.Error is { } error ? Describe(error) : string.Empty;
         RetryPendingSaveCommand.NotifyCanExecuteChanged();
         DisconnectCommand.NotifyCanExecuteChanged();
@@ -42,18 +42,18 @@ public sealed partial class DevicesPageViewModel
         if (!CanRetryPendingSave() || sessions.PendingSave is not { } pending) { return; }
         IsRetryingPendingSave = true;
         LocalSaveErrorText = string.Empty;
-        LocalSaveResultText = $"设备 {pending.Context.DeviceKey.Value} · 修订 {pending.Context.ContentRevision} · 正在处理恢复配置";
+        LocalSaveResultText = "正在处理恢复配置";
         try
         {
             var result = await sessions.RetrySaveAsync(pending.RetryId);
             RefreshPendingSave();
             if (result is OperationResult<PendingThemeSave>.Success)
             {
-                LocalSaveResultText = $"设备 {pending.Context.DeviceKey.Value} · 修订 {pending.Context.ContentRevision} · 恢复配置已保存或核实";
+                LocalSaveResultText = "已保存";
             }
             else
             {
-                LocalSaveResultText = $"设备 {pending.Context.DeviceKey.Value} · 修订 {pending.Context.ContentRevision} · 本地处理未完成";
+                LocalSaveResultText = "本地处理未完成";
                 LocalSaveErrorText = result switch
                 {
                     OperationResult<PendingThemeSave>.Failure failure => Describe(failure.Error),
@@ -65,7 +65,7 @@ public sealed partial class DevicesPageViewModel
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             var report = reporter.Report(exception, "DevicePendingSaveRetry");
-            LocalSaveResultText = $"设备 {pending.Context.DeviceKey.Value} · 修订 {pending.Context.ContentRevision} · 本地处理未确认";
+            LocalSaveResultText = "本地处理未确认";
             LocalSaveErrorText = Describe(new(report.ErrorId, "DevicePendingSaveUnconfirmed",
                 "本地保存处理未确认", "请保留原会话与候选并检查诊断，不重复设备操作"));
         }

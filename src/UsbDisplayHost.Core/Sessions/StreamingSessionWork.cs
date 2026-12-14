@@ -7,7 +7,7 @@ namespace UsbDisplayHost.Core.Sessions;
 
 // 暂停仅控制主机帧通道；模式和电源仍由实际会话观察器确认。
 internal sealed class StreamingSessionWork(DeviceCoordinator coordinator, FrameBoundaryScheduler scheduler,
-    IApplicationSessionState session, bool resume, IErrorReporter reporter) : IDeviceSessionWork, IFrameBoundaryWork
+    IApplicationSessionState session, DeviceAction action, IErrorReporter reporter) : IDeviceSessionWork, IFrameBoundaryWork
 {
     private readonly TaskCompletionSource<Unit> finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private OperationResult<DeviceObservation>? observation;
@@ -44,7 +44,7 @@ internal sealed class StreamingSessionWork(DeviceCoordinator coordinator, FrameB
     {
         if (!coordinator.IsCurrent(context) || scheduler.Executor.Current.State != FrameTransferState.Ready
             || scheduler.Current.IoUnconfirmed || scheduler.FrameRate.RequiresRecovery
-            || resume && coordinator.CurrentActiveProfile is { } active
+            || action == DeviceAction.Resume && coordinator.CurrentActiveProfile is { } active
                 && (active.Context.DeviceKey != context.DeviceKey || active.Context.SessionGeneration != context.SessionGeneration))
         { return new OperationResult<Unit>.Failure(AppError.Create("StreamingChannelUnavailable",
             "原活动配置或帧通道尚未确认可用", "请核实当前会话，不通过恢复推流清除通道故障")); }
@@ -67,8 +67,13 @@ internal sealed class StreamingSessionWork(DeviceCoordinator coordinator, FrameB
         { return new OperationResult<Unit>.Unknown(AppError.Create("StreamingSessionChanged",
             "原设备或主题电源状态已变化，未确认推流变更", "请核实当前设备，不重发草稿")); }
         observation = new OperationResult<DeviceObservation>.Success(value with
-        { Streaming = resume ? StreamingState.Running : StreamingState.Paused });
-        allowsStreaming = resume;
+        { Streaming = action switch
+            {
+                DeviceAction.Resume => StreamingState.Running,
+                DeviceAction.Stop => StreamingState.Stopped,
+                _ => StreamingState.Paused
+            } });
+        allowsStreaming = action == DeviceAction.Resume;
         return new OperationResult<Unit>.Success(new());
     }
 

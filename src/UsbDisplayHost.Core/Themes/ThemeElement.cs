@@ -1,11 +1,22 @@
 namespace UsbDisplayHost.Core.Themes;
 
-public enum ThemeBackdrop { Obsidian, Amber, AlpineLake, Terminal, Leaves, Jellyfish, Ivory, StarTrails, Solid, ClassicLandscape }
-public enum ThemeElementKind { Clock, FlipClock, AnalogClock, CpuUsage, MemoryUsage, HostTemperature, DeviceTemperature, Image, Text }
+public enum ThemeBackdrop { Obsidian, Amber, AlpineLake, Terminal, Leaves, Jellyfish, Ivory, StarTrails, Solid, ClassicLandscape, Dusk, Ribbons, Vermilion, Paper, Pixels, Rings, Sunflower, Weather, Kitten, Breeze, Orbit, RainLoft, NightTrain, SnowLane, AuroraLake, FireflyBridge, RedMoon, InkRiver, SunsetSea, StarWhale }
+public enum ThemeElementKind { Clock, FlipClock, AnalogClock, CpuUsage, MemoryUsage, HostTemperature, DeviceTemperature, Image, Text, Date, Quota, Agent, Usage, Tasks, Weather, Sensor, Followers, Video, Build, Custom, Calendar }
 
 public sealed record ThemeElement(ThemeElementKind Kind, int X, int Y, int FontSize, RgbColor Color,
     string Text = "", bool Use24HourClock = true, bool ShowDate = false, ImageFit Fit = ImageFit.Contain)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsVideo { get; init; }
+    public string? QuotaPeriod { get; init; }
+    public ComponentKey? Binding { get; init; }
+    public Guid Id { get; init; }
+    public LayerBox? Landscape { get; init; }
+    public LayerBox? Portrait { get; init; }
+    public RgbColor Background { get; init; }
+    public int BackgroundTransparency { get; init; } = 100;
+
+    // 仅用于旧版坐标和缺省尺寸。
     public const int CanvasWidth = 1920;
     public const int CanvasHeight = 1080;
     public const int MaximumCount = 24;

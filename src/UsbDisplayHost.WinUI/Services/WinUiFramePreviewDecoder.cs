@@ -1,6 +1,8 @@
 using Microsoft.UI.Xaml.Media.Imaging;
 using UsbDisplayHost.Core.Themes;
-using UsbDisplayHost.WinUI.Services;
+using UsbDisplayHost.Core.Configuration;
+using Windows.Graphics.Imaging;
+using System.Runtime.InteropServices.WindowsRuntime;
 
 namespace UsbDisplayHost.WinUI.Services;
 
@@ -33,6 +35,36 @@ internal sealed class WinUiFramePreviewDecoder(IUiDispatcher dispatcher) : IFram
         cancellationToken.ThrowIfCancellationRequested();
         using var bytes = new MemoryStream(frame.Jpeg.ToArray(), writable: false);
         using var source = bytes.AsRandomAccessStream();
+        if (frame.Purpose == FramePurpose.Active)
+        {
+            var decoder = await BitmapDecoder.CreateAsync(source).AsTask(cancellationToken);
+            var canvas = SceneCanvas.FromPanel(frame.Width, frame.Height, frame.Rotation);
+            var scale = Math.Min(1, (canvas.Width > canvas.Height ? 1600.0 : 960.0) / Math.Max(canvas.Width, canvas.Height));
+            uint width = (uint)Math.Max(1, Math.Round(frame.Width * scale));
+            uint height = (uint)Math.Max(1, Math.Round(frame.Height * scale));
+            // 设备帧已转为面板物理方向。仅在主机解码时执行逆变换。
+            var transform = new BitmapTransform
+            {
+                ScaledWidth = width,
+                ScaledHeight = height,
+                Rotation = frame.Rotation switch
+                {
+                    DisplayRotation.Degrees90 => BitmapRotation.Clockwise270Degrees,
+                    DisplayRotation.Degrees180 => BitmapRotation.Clockwise180Degrees,
+                    DisplayRotation.Degrees270 => BitmapRotation.Clockwise90Degrees,
+                    _ => BitmapRotation.None
+                }
+            };
+            var pixels = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
+                transform, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage)
+                .AsTask(cancellationToken);
+            var size = SceneCanvas.FromPanel((int)width, (int)height, frame.Rotation);
+            var bitmap = new WriteableBitmap(size.Width, size.Height);
+            using var buffer = bitmap.PixelBuffer.AsStream();
+            buffer.Write(pixels.DetachPixelData());
+            bitmap.Invalidate();
+            return bitmap;
+        }
         var image = new BitmapImage { DecodePixelWidth = Math.Min(frame.Width, 576) };
         await image.SetSourceAsync(source).AsTask(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();

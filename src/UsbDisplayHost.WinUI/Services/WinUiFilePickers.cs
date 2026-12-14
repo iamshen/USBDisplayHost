@@ -6,6 +6,19 @@ namespace UsbDisplayHost.WinUI.Services;
 
 internal sealed class WinUiFilePickers(Func<WindowId?> getWindow) : IImagePicker, IExportDestinationPicker
 {
+    public async Task<string?> PickVideoAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (getWindow() is not { } id) { return null; }
+        var picker = new FileOpenPicker(id)
+        {
+            Title = "选择视频或视频壁纸项目（project.json）",
+            FileTypeFilter = { ".mp4", ".mov", ".m4v", ".wmv", ".json" }
+        };
+        var selected = await picker.PickSingleFileAsync().AsTask(cancellationToken);
+        return selected?.Path;
+    }
+
     public async Task<string?> PickImageAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

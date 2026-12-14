@@ -9,40 +9,23 @@
             <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
             <Setter Property="IsTextSelectionEnabled" Value="True" />
         </Style>
-        <Style x:Key="AppearanceCardButton" TargetType="ToggleButton">
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="UseSystemFocusVisuals" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <ContentPresenter Background="Transparent" Content="{TemplateBinding Content}"
-                                          CornerRadius="{TemplateBinding CornerRadius}"
-                                          Control.IsTemplateFocusTarget="True" />
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Page.Resources>
 
     <Grid RowDefinitions="*,Auto" Margin="48,0">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
                       HorizontalContentAlignment="Stretch">
             <StackPanel Margin="0,30,0,24" Spacing="34">
-                <TextBlock Text="应用设置" Style="{StaticResource WorkspaceStateHeadingStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
                 <Grid x:Name="SettingsLayout" ColumnDefinitions="1.17*,*" RowDefinitions="Auto,Auto"
                       ColumnSpacing="26" RowSpacing="24" SizeChanged="OnSettingsLayoutSizeChanged">
                     <StackPanel Spacing="24">
                         <StackPanel Spacing="12">
-                            <TextBlock Text="外观" Style="{StaticResource WorkspaceSectionHeadingStyle}"
+                            <TextBlock Text="配色" Style="{StaticResource WorkspaceSectionHeadingStyle}"
                                        AutomationProperties.HeadingLevel="Level2" />
-                            <TextBlock Text="应用配色" FontWeight="Medium" Margin="0,7,0,0" />
-                            <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,0" AutomationProperties.Name="应用配色">
-                                <ToggleButton x:Name="DeepBlueButton" Click="OnAppearanceClick" AutomationProperties.Name="深蓝"
-                                              Style="{StaticResource AppearanceCardButton}" />
-                                <ToggleButton x:Name="WarmBrownButton" Click="OnAppearanceClick" AutomationProperties.Name="暖棕"
-                                              Style="{StaticResource AppearanceCardButton}" />
-                            </StackPanel>
+                            <ComboBox x:Name="AppearanceBox" IsEnabled="{Binding CanEdit}" MinWidth="160"
+                                      SelectionChanged="OnAppearanceChanged" AutomationProperties.Name="配色">
+                                <x:String>深灰</x:String>
+                                <x:String>暖棕</x:String>
+                            </ComboBox>
                             <Border Height="1" Background="{ThemeResource WorkspaceDividerBrush}" Margin="0,12,0,6" />
                             <TextBlock Text="窗口与启动" Margin="0,8,0,0" Style="{StaticResource WorkspaceSectionHeadingStyle}"
                                        AutomationProperties.HeadingLevel="Level2" />
@@ -58,7 +41,7 @@
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <StackPanel Spacing="4">
                                     <TextBlock x:Name="StartupLabel" Text="开机自动启动" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding StartupStateText}" Style="{StaticResource WorkspaceSupportingTextStyle}" />
+                                    <TextBlock Text="{Binding StartupStateText}" Visibility="{Binding StartupStateText, Converter={StaticResource ContentVisibility}}" Style="{StaticResource WorkspaceSupportingTextStyle}" />
                                 </StackPanel>
                                 <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent="" VerticalAlignment="Center"
                                               IsOn="{Binding StartWithWindows, Mode=TwoWay}"
@@ -69,10 +52,9 @@
 
                     </StackPanel>
 
-                    <StackPanel x:Name="UpdateSettings" Grid.Column="1" Spacing="12" Padding="39,0,0,0"
-                                BorderBrush="{ThemeResource WorkspaceDividerBrush}" BorderThickness="1,0,0,0">
+                    <StackPanel x:Name="UpdateSettings" Grid.Column="1" Spacing="12" Padding="24,0,0,0">
                         <StackPanel Spacing="8">
-                            <TextBlock Text="设备模式" Style="{StaticResource WorkspaceSectionHeadingStyle}"
+                            <TextBlock Text="自动切换模式" Style="{StaticResource WorkspaceSectionHeadingStyle}"
                                        AutomationProperties.HeadingLevel="Level2" />
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <TextBlock x:Name="StartupModeLabel" Text="启动时切换到主题模式" VerticalAlignment="Center"
@@ -104,7 +86,7 @@
                                        Style="{StaticResource WorkspaceSupportingTextStyle}" IsTextSelectionEnabled="True"
                                        AutomationProperties.LabeledBy="{Binding ElementName=VersionLabel}" />
                         </Grid>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Visibility="{Binding Updates.CanOfferUpdateAction, Converter={StaticResource ContentVisibility}}">
                             <TextBlock x:Name="AutomaticUpdatesLabel" Text="自动检查更新" VerticalAlignment="Center"
                                        TextWrapping="Wrap" />
                             <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent=""
@@ -113,7 +95,7 @@
                                           AutomationProperties.LabeledBy="{Binding ElementName=AutomaticUpdatesLabel}" />
                         </Grid>
                         <StackPanel DataContext="{Binding Updates}" Spacing="8">
-                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource WorkspaceSupportingTextStyle}"
+                            <TextBlock Text="{Binding StatusText}" Visibility="{Binding StatusText, Converter={StaticResource ContentVisibility}}" Style="{StaticResource WorkspaceSupportingTextStyle}"
                                        AutomationProperties.LiveSetting="Polite" />
                             <ProgressBar Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}"
                                          Visibility="{Binding IsProgressVisible, Converter={StaticResource ContentVisibility}}"
@@ -126,7 +108,7 @@
                                         Visibility="{Binding CanOfferUpdateAction, Converter={StaticResource ContentVisibility}}" />
                                 <Button Content="取消更新" Command="{Binding ActCancelCommand}"
                                         Visibility="{Binding CanCancel, Converter={StaticResource ContentVisibility}}" />
-                                <Button Content="GitHub 下载页" Command="{Binding OpenReleasesCommand}"
+                                <Button Content="下载页面" Command="{Binding OpenReleasesCommand}"
                                         Visibility="{Binding HasReleasePage, Converter={StaticResource ContentVisibility}}" />
                             </StackPanel>
                         </StackPanel>
@@ -136,13 +118,14 @@
         </ScrollViewer>
 
         <Border Grid.Row="1" BorderBrush="{ThemeResource WorkspaceDividerBrush}" BorderThickness="0,1,0,0"
+                Visibility="{x:Bind FeedbackVisibility(ViewModel.StatusText, ViewModel.ErrorText, ViewModel.IsBusy, ViewModel.HasUnconfirmedSave), Mode=OneWay}"
                 Padding="0,22,0,40">
             <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="5">
                 <StackPanel Spacing="5" VerticalAlignment="Center">
                 <TextBlock Text="{Binding ErrorText}" Style="{StaticResource SettingsErrorStyle}"
                            Visibility="{Binding ErrorText, Converter={StaticResource ContentVisibility}}"
                            AutomationProperties.LiveSetting="Polite" />
-                <TextBlock Text="{Binding StatusText}" Style="{StaticResource WorkspaceSupportingTextStyle}"
+                <TextBlock Text="{Binding StatusText}" Visibility="{Binding StatusText, Converter={StaticResource ContentVisibility}}" Style="{StaticResource WorkspaceSupportingTextStyle}"
                            AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
@@ -152,9 +135,6 @@
                             Visibility="{Binding HasUnconfirmedSave, Converter={StaticResource ContentVisibility}}" />
                     <Button Content="取消保存" Command="{Binding SaveCancelCommand}"
                             Visibility="{Binding IsBusy, Converter={StaticResource ContentVisibility}}" />
-                    <Button Content="撤销更改" Command="{Binding DiscardEditsCommand}" Style="{StaticResource WorkspaceGhostButton}" />
-                    <Button Content="保存设置" Command="{Binding SaveCommand}" MinWidth="162"
-                            Style="{StaticResource WorkspacePrimaryButton}" />
                 </StackPanel>
                 <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" IsIndeterminate="True"
                              Visibility="{Binding IsBusy, Converter={StaticResource ContentVisibility}}"

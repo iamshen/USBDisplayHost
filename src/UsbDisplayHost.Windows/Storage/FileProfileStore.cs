@@ -131,7 +131,7 @@ public sealed partial class FileProfileStore : IProfileStore, IApplicationSettin
     }
 
     private static bool SameApplicationFields(DeviceProfile value, DeviceProfile? other) => other is not null
-        && value.DeviceKey == other.DeviceKey && value.Content == other.Content && value.Settings == other.Settings;
+        && value.DeviceKey == other.DeviceKey && value.Content == other.Content && value.Settings == other.Settings && value.ControlOnly == other.ControlOnly;
     private static OperationResult<ProfileApplicationSaveAttempt> ApplicationSaveRejected(string code, string reason) =>
         new OperationResult<ProfileApplicationSaveAttempt>.Failure(AppError.Create(code, reason, "请保留已发送结果并核实恢复配置"));
 
@@ -215,7 +215,7 @@ public sealed partial class FileProfileStore : IProfileStore, IApplicationSettin
             var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             try
             {
-                if (stream.Length is <= 0 or > 20 * 1024 * 1024)
+                if (stream.Length <= 0 || stream.Length > (content.HasVideo ? VideoLoop.MaximumBytes : ImageInputInspector.MaximumFileBytes))
                 {
                     stream.Dispose();
                     return InvalidSaveAsset();

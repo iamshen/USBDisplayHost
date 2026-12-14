@@ -13,6 +13,12 @@ internal sealed record VersionedDocument(int SchemaVersion, JsonElement Data);
 internal sealed class AtomicJsonStorage(IErrorReporter errorReporter)
 {
     private const int SchemaVersion = 2;
+    private const int StudioVersion = 3;
+
+    private static bool StoresTheme<T>() => typeof(T) == typeof(DeviceProfile)
+        || typeof(T) == typeof(ThemeDraft) || typeof(T) == typeof(SavedTheme);
+
+    private static string StudioPath(string path) => Path.ChangeExtension(path, "studio.json");
     private const int MaximumFileBytes = 256 * 1024;
     internal static JsonSerializerOptions Options { get; } = new()
     {
@@ -26,6 +32,11 @@ internal sealed class AtomicJsonStorage(IErrorReporter errorReporter)
     public async Task<ConfigurationRead<T>> ReadAsync<T>(string path,
         Func<JsonElement, OperationResult<T>> decode, CancellationToken cancellationToken)
     {
+        if (StoresTheme<T>())
+        {
+            string studio = StudioPath(path);
+            if (File.Exists(studio) || File.Exists(studio + ".bak")) { path = studio; }
+        }
         var primary = await ReadCandidateAsync(path, decode, cancellationToken).ConfigureAwait(false);
         if (primary.Recovery is ProfileRecovery.Primary or ProfileRecovery.UnsupportedVersion)
         {
@@ -59,6 +70,21 @@ internal sealed class AtomicJsonStorage(IErrorReporter errorReporter)
     public async Task<OperationResult<Unit>> WriteAsync<T>(string path, object data,
         Func<JsonElement, OperationResult<T>> decode, CancellationToken cancellationToken)
     {
+        if (StoresTheme<T>())
+        {
+            // 旧版文件留给旧客户端，首次提交前仍须遵守原文件的高版本保护。
+            string studio = StudioPath(path);
+            if (!File.Exists(studio) && !File.Exists(studio + ".bak"))
+            {
+                foreach (string original in new[] { path, path + ".bak" })
+                {
+                    var previous = await ReadCandidateAsync(original, decode, cancellationToken).ConfigureAwait(false);
+                    if (previous.Recovery == ProfileRecovery.UnsupportedVersion || previous.Error?.Code == "ConfigurationTooLarge")
+                    { return new OperationResult<Unit>.Failure(previous.Error ?? NewFormatError()); }
+                }
+            }
+            path = studio;
+        }
         var primary = await ReadCandidateAsync(path, decode, cancellationToken).ConfigureAwait(false);
         var backup = await ReadCandidateAsync(path + ".bak", decode, cancellationToken).ConfigureAwait(false);
         if (primary.Recovery == ProfileRecovery.UnsupportedVersion || backup.Recovery == ProfileRecovery.UnsupportedVersion)
@@ -72,7 +98,7 @@ internal sealed class AtomicJsonStorage(IErrorReporter errorReporter)
         }
 
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(
-            new VersionedDocument(SchemaVersion, JsonSerializer.SerializeToElement(data, Options)), Options);
+            new VersionedDocument(StoresTheme<T>() ? StudioVersion : SchemaVersion, JsonSerializer.SerializeToElement(data, Options)), Options);
         if (bytes.Length > MaximumFileBytes)
         {
             return new OperationResult<Unit>.Failure(AppError.Create(
@@ -93,6 +119,15 @@ internal sealed class AtomicJsonStorage(IErrorReporter errorReporter)
             }
             cancellationToken.ThrowIfCancellationRequested();
 
+            if (StoresTheme<T>())
+            {
+                var verified = await ReadCandidateAsync(temporaryPath, decode, cancellationToken).ConfigureAwait(false);
+                if (verified.Recovery != ProfileRecovery.Primary)
+                {
+                    return new OperationResult<Unit>.Failure(verified.Error ?? AppError.Create(
+                        "StudioReadbackFailed", "新版配置未通过回读", "请核实素材和布局后重新保存"));
+                }
+            }
             if (primary.Recovery == ProfileRecovery.Primary)
             {
                 // 仅有效主配置进入备份，不能用损坏文件覆盖最近可用备份。
@@ -165,11 +200,12 @@ internal sealed class AtomicJsonStorage(IErrorReporter errorReporter)
             {
                 return Corrupt<T>(AppError.Create("InvalidSchema", "配置缺少有效版本号", "请使用可用备份"));
             }
-            if (version > SchemaVersion)
+            bool studio = StoresTheme<T>() && Path.GetFileName(path).Contains(".studio.json", StringComparison.OrdinalIgnoreCase);
+            if (version > (studio ? StudioVersion : SchemaVersion))
             {
                 return new ConfigurationRead<T>(default, ProfileRecovery.UnsupportedVersion, NewFormatError());
             }
-            if (version is < 1 or > SchemaVersion || !root.TryGetProperty("data", out var payload))
+            if (version < 1 || studio && version != StudioVersion || !root.TryGetProperty("data", out var payload))
             {
                 return Corrupt<T>(AppError.Create("InvalidSchema", "配置版本或内容无效", "请使用可用备份"));
             }

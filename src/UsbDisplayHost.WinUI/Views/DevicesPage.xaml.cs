@@ -19,7 +19,6 @@ public sealed partial class DevicesPage : Page
     private bool loaded;
     private bool pageVisible;
     private bool active;
-    private EventHandler? themeRequested;
 
     public DevicesPage()
     {
@@ -31,18 +30,18 @@ public sealed partial class DevicesPage : Page
 
     internal event EventHandler? DiagnosticsRequested;
 
-    internal event EventHandler? ThemeRequested
+
+    private async void OnCandidateClick(object sender, ItemClickEventArgs args)
     {
-        add
-        {
-            themeRequested += value;
-            ThemeButton.Visibility = VisibleWhen(themeRequested is not null);
-        }
-        remove
-        {
-            themeRequested -= value;
-            ThemeButton.Visibility = VisibleWhen(themeRequested is not null);
-        }
+        if (viewModel is not { } model || args.ClickedItem is not DiscoveredDeviceItem { IsSelectable: true } item) { return; }
+        model.SelectedCandidate = item;
+        if (model.ConfirmSelectionCommand.CanExecute(null)) { await model.ConfirmSelectionCommand.ExecuteAsync(null); }
+    }
+
+    internal void InitializeSettings(DeviceSettingsPageViewModel settings)
+    {
+        SettingsFeedback.DataContext = settings;
+        OutputControls.InitializeView(settings);
     }
 
     internal void InitializeView(DevicesPageViewModel viewModel, IErrorReporter reporter, bool uiOnly)
@@ -51,6 +50,7 @@ public sealed partial class DevicesPage : Page
         this.reporter = reporter;
         this.uiOnly = uiOnly;
         DataContext = viewModel;
+        ModeOptions.DataContext = viewModel;
         RefreshState(viewModel);
         UpdateActivation();
     }
@@ -109,6 +109,7 @@ public sealed partial class DevicesPage : Page
     {
         if (active && viewModel is { } model)
         {
+            if (previewTimer.Interval != model.PreviewInterval) { previewTimer.Interval = model.PreviewInterval; }
             await RefreshPreviewAsync(model);
         }
     }
@@ -130,11 +131,14 @@ public sealed partial class DevicesPage : Page
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (sender is DevicesPageViewModel model && args.PropertyName is null or ""
-            or nameof(DevicesPageViewModel.Snapshot) or nameof(DevicesPageViewModel.DiscoveredDevices)
+            or nameof(DevicesPageViewModel.HostPreview) or nameof(DevicesPageViewModel.IsSelecting) or nameof(DevicesPageViewModel.Snapshot) or nameof(DevicesPageViewModel.DiscoveredDevices)
             or nameof(DevicesPageViewModel.HasRetainedLocalResult) or nameof(DevicesPageViewModel.IsProtocolBusy)
             or nameof(DevicesPageViewModel.DiscoveryStatusText) or nameof(DevicesPageViewModel.DiscoveryErrorText)
             or nameof(DevicesPageViewModel.ProtocolText) or nameof(DevicesPageViewModel.ProtocolErrorText)
-            or nameof(DevicesPageViewModel.PendingSaveText) or nameof(DevicesPageViewModel.SubscriptionErrorText))
+            or nameof(DevicesPageViewModel.LifecycleText) or nameof(DevicesPageViewModel.LifecycleErrorText)
+            or nameof(DevicesPageViewModel.IsDisconnecting) or nameof(DevicesPageViewModel.DisconnectErrorText)
+            or nameof(DevicesPageViewModel.IsRetryingPendingSave) or nameof(DevicesPageViewModel.LocalSaveErrorText)
+            or nameof(DevicesPageViewModel.PendingSaveErrorText) or nameof(DevicesPageViewModel.PendingSaveText) or nameof(DevicesPageViewModel.SubscriptionErrorText))
         {
             RefreshState(model);
         }
@@ -150,100 +154,97 @@ public sealed partial class DevicesPage : Page
         bool connected = !handoff && snapshot.Connection == ConnectionState.Ready;
         bool poweredOff = connected && snapshot.Power == PowerState.Off;
         bool showWorkspace = connected && !poweredOff;
-        bool detecting = model.DiscoveryStatusText == "正在检测设备";
 
+        bool failed = hasCandidates && model.DiscoveredDevices.All(item => !item.IsSelectable)
+            || occupied is not null || model.ProtocolErrorText.Length > 0 || model.DiscoveryErrorText.Length > 0
+            || snapshot.Connection == ConnectionState.Faulted;
+        bool connecting = !connected && !handoff && (model.IsProtocolBusy || model.IsSelecting);
+        Connecting.IsActive = connecting;
+        Connecting.Visibility = VisibleWhen(connecting);
         ConnectionHeading.Text = handoff ? "设备已断开"
             : occupied is not null ? "USB 接口被占用"
             : poweredOff ? "屏幕已关闭"
-            : detecting ? "正在检测设备…"
+            : connecting ? "正在连接…"
+            : failed ? "连接失败"
             : snapshot.Connection switch
         {
             ConnectionState.Discovered => "检测到设备",
             ConnectionState.Opening => "正在连接设备",
             ConnectionState.Recovering => "正在恢复连接",
             ConnectionState.Faulted => "设备连接异常",
-            _ => hasCandidates ? "检测到设备" : "未检测到设备"
+            _ => hasCandidates ? "选择显示屏" : "未检测到显示屏"
         };
-        HeroBadge.Text = model.RetainedLocalError is { } localError ? $"本地交接待完成 · {localError.ErrorId}"
+        HeroBadge.Text = model.RetainedLocalError is { } localError ? $"本地保存待处理 · {localError.ErrorId}"
             : occupied is not null ? $"连接失败 · {occupied.ErrorId}"
-            : poweredOff ? "已连接" : string.Empty;
+            : string.Empty;
         HeroBadge.Visibility = VisibleWhen(HeroBadge.Text.Length > 0);
         ConnectionHeading.Margin = new Thickness(0, HeroBadge.Text.Length > 0 ? 0 : 42, 0, 0);
         StateHero.Visibility = VisibleWhen(!showWorkspace);
-        ConnectedHeading.Visibility = CurrentWorkspace.Visibility = ConnectionDetails.Visibility = VisibleWhen(showWorkspace);
+        DeviceIllustration.Visibility = VisibleWhen(!poweredOff && !hasCandidates);
+        OutputControls.Visibility = VisibleWhen(showWorkspace && snapshot.Mode == DeviceMode.Theme);
+        ControlReason.Text = snapshot.Power == PowerState.Unknown ? "电源状态未确认，请先核实状态。"
+            : snapshot.Mode == DeviceMode.SecondaryDisplay ? "在 Windows 显示设置中调整副屏。"
+            : snapshot.Streaming == StreamingState.Faulted && snapshot.Error is null ? "画面更新失败，请查看诊断。"
+            : snapshot.Streaming == StreamingState.Stopped && snapshot.Mode == DeviceMode.Theme ? "选择并应用主题后开始显示。" : "";
+        ControlReason.Visibility = VisibleWhen(ControlReason.Text.Length > 0);
+        ConnectedHeading.Visibility = CurrentWorkspace.Visibility = VisibleWhen(showWorkspace);
         DeviceNotices.Visibility = VisibleWhen(model.IsProtocolBusy || occupied is null
             && (model.ProtocolText.Length > 0 || model.ProtocolErrorText.Length > 0
                 || model.DeviceErrorText.Length > 0 || model.SubscriptionErrorText.Length > 0));
-        ConnectedStatus.Text = snapshot.Mode switch
-        {
-            DeviceMode.Theme => "已连接 · 主题模式",
-            DeviceMode.SecondaryDisplay => "已连接 · 副屏模式",
-            _ => "已连接"
-        };
+        RecoveryNotices.Visibility = VisibleWhen(model.IsDisconnecting || model.IsRetryingPendingSave
+            || model.LifecycleText.Length > 0 || model.LifecycleErrorText.Length > 0 || model.DisconnectErrorText.Length > 0
+            || model.PendingSaveText.Length > 0 || model.PendingSaveErrorText.Length > 0 || model.LocalSaveErrorText.Length > 0
+            || model.RetryProtocolSaveCommand.CanExecute(null));
+        ConnectedStatus.Text = model.ResolutionText;
         DisconnectButton.Visibility = VisibleWhen(handoff || poweredOff
             || snapshot.Connection is ConnectionState.Recovering or ConnectionState.Faulted);
-        HeroWakeButton.Visibility = VisibleWhen(poweredOff);
-        RescanButton.Visibility = VisibleWhen(!handoff && !poweredOff);
-        RescanButton.Content = detecting ? "正在检测" : "重新检测";
-        ThemeButton.Visibility = VisibleWhen(themeRequested is not null && occupied is null && !handoff && !poweredOff);
+        LastFrameLabel.Visibility = LastFrame.Visibility = VisibleWhen(poweredOff && model.HostPreview is not null);
+        HeroWakeButton.Visibility = VisibleWhen(poweredOff && snapshot.Mode == DeviceMode.Theme);
+        RescanButton.Visibility = VisibleWhen(!handoff && !connected && failed && !connecting);
+        RescanButton.Content = "重试";
         HeroDiagnostics.Visibility = VisibleWhen(occupied is not null || handoff || snapshot.Connection == ConnectionState.Faulted);
         HeroRetrySave.Visibility = VisibleWhen(handoff && model.PendingSaveText.Length > 0);
         RetryPendingSaveButton.Visibility = VisibleWhen(!handoff && model.PendingSaveText.Length > 0);
         NoDeviceHelp.Text = handoff ? model.PendingSaveText.Length > 0
-                ? "先重试保存恢复配置，再完成本地交接。" : "完成本地交接后可重新连接。"
+                ? "请重试保存配置。" : "处理完未保存的配置后可重新连接。"
             : occupied is not null ? "在占用该设备的程序中断开连接，然后重新检测。"
-            : poweredOff ? "USB Display 仍保持连接。"
-            : detecting ? "请保持 USB 数据线连接。"
-            : hasCandidates ? $"发现 {model.DiscoveredDevices.Length} 台 USB 显示设备。"
-            : uiOnly ? "无设备试用模式，USB 检测已停用。"
-            : "接通电源，插入 USB 数据线。";
+            : string.Empty;
+        NoDeviceHelp.Visibility = VisibleWhen(NoDeviceHelp.Text.Length != 0);
 
         if (displayedCandidates != model.DiscoveredDevices)
         {
             displayedCandidates = model.DiscoveredDevices;
             CandidateList.ItemsSource = displayedCandidates.ToArray();
         }
-        CandidatePanel.Visibility = VisibleWhen(hasCandidates);
-        DiscoveryPanel.Visibility = VisibleWhen(!handoff && !poweredOff && occupied is null
-            && (hasCandidates || !string.IsNullOrEmpty(model.DiscoveryErrorText)));
+        bool showCandidates = hasCandidates && (!failed || model.DiscoveredDevices.Length > 1
+            || model.DiscoveredDevices.Any(item => !item.IsSelectable));
+        CandidatePanel.Visibility = VisibleWhen(showCandidates);
+        CandidateList.IsEnabled = !connecting && snapshot.Connection == ConnectionState.Disconnected;
+        DiscoveryPanel.Visibility = VisibleWhen(!handoff && !connected && !connecting && occupied is null
+            && (showCandidates || !string.IsNullOrEmpty(model.DiscoveryErrorText)));
 
-        ModeText.Text = snapshot.Mode switch
+        ModeText.Text = "当前模式 · " + (snapshot.Mode switch
         {
             DeviceMode.Theme => "主题",
             DeviceMode.SecondaryDisplay => "副屏",
             _ => "未知"
-        };
-        PowerText.Text = snapshot.Power switch
-        {
-            PowerState.On => "已亮屏",
-            PowerState.Off => "已熄屏",
-            _ => "未知"
-        };
-        StreamingText.Text = snapshot.Streaming switch
-        {
-            StreamingState.Running => "发送中",
-            StreamingState.Paused => "已暂停",
-            StreamingState.Faulted => "故障",
-            _ => "已停止"
-        };
+        });
+        ToolTipService.SetToolTip(ModeButton, ModeText.Text);
+        PausedRow.Visibility = VisibleWhen(showWorkspace && snapshot.Mode == DeviceMode.Theme
+            && snapshot.Streaming == StreamingState.Paused);
         SwitchThemeButton.Visibility = VisibleWhen(snapshot.Mode == DeviceMode.SecondaryDisplay);
         SwitchScreenButton.Visibility = VisibleWhen(snapshot.Mode == DeviceMode.Theme);
-        SleepButton.Visibility = VisibleWhen(snapshot.Power == PowerState.On);
-        PauseButton.Visibility = VisibleWhen(snapshot.Streaming == StreamingState.Running);
-        ResumeButton.Visibility = VisibleWhen(snapshot.Streaming == StreamingState.Paused);
+        SleepButton.Visibility = VisibleWhen(showWorkspace && snapshot.Mode == DeviceMode.Theme
+            && snapshot.Power == PowerState.On && snapshot.Capabilities is { IsProtocolMatched: true } capabilities
+            && capabilities.Commands.Contains(UsbDisplayHost.Core.Devices.DeviceCommand.SetPower));
     }
 
-    private void OnWorkspaceSizeChanged(object sender, SizeChangedEventArgs args)
+    private void OnViewportSizeChanged(object sender, SizeChangedEventArgs args)
     {
-        bool stacked = args.NewSize.Width < 820;
-        CurrentWorkspace.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        Grid.SetColumn(SessionPanel, stacked ? 0 : 1);
-        Grid.SetRow(SessionPanel, stacked ? 1 : 0);
-        CurrentWorkspace.ColumnSpacing = stacked ? 0 : 52;
-        SessionPanel.Margin = stacked ? new Thickness() : new Thickness(0, 30, 0, 0);
+        PreviewArea.Height = Math.Max(180, args.NewSize.Height - 190);
     }
 
-    private void OnThemeClick(object sender, RoutedEventArgs args) => themeRequested?.Invoke(this, EventArgs.Empty);
+    private void OnModeChosen(object sender, RoutedEventArgs args) => ModeFlyout.Hide();
 
     private void OnDiagnosticsClick(object sender, RoutedEventArgs args) => DiagnosticsRequested?.Invoke(this, EventArgs.Empty);
 

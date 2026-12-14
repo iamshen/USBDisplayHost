@@ -19,24 +19,26 @@ namespace UsbDisplayHost.WinUI.Views;
 
 public sealed partial class ThemesPage : UserControl
 {
-    private sealed record GalleryItem(string Name, ThemeContent Content, Guid? SavedId, string? ImagePath);
+    private sealed record GalleryItem(string Name, ThemeContent Content, Guid? SavedId);
     private sealed record EditorUndo(ThemeContent.Scene Scene, int Selection);
     private static readonly IReadOnlyList<GalleryItem> Presets = ThemePresets.All
-        .Select(preset => new GalleryItem(preset.Name, preset.Content, null, preset.ImagePath)).ToArray();
+        .Select(preset => new GalleryItem(preset.Name, preset.Content, null)).ToArray();
 
+    internal event Action<string>? CopySaved;
     private ThemePageViewModel? viewModel;
     private FileProfileStore? library;
     private IErrorReporter? reporter;
     private IReadOnlyList<GalleryItem> galleryItems = [];
     private readonly List<(Button Button, Border Image)> cards = [];
     private readonly Stack<EditorUndo> undo = new();
+    private readonly Stack<EditorUndo> redo = new();
     private ThemeContent.Scene? scene;
     private ThemeContent.Scene? editorBaseline;
     private ThemeContent.Scene? requestedScene;
     private GalleryItem? openedItem;
     private int galleryIndex;
     private int elementIndex = -1;
-    private int filter;
+    private int filter = 1;
     private int columnCount;
     private bool showLibrary;
     private bool editing;
@@ -71,7 +73,12 @@ public sealed partial class ThemesPage : UserControl
     {
         pageVisible = visible;
         UpdatePreviewActivity();
-        if (visible && viewModel is not null) { _ = viewModel.InitializeAsync(); }
+        if (visible && viewModel is not null)
+        {
+            _ = viewModel.InitializeAsync();
+            if (!editing) { QueueThumbnails(); }
+        }
+        else { thumbnailBatch?.Cancel(); }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs args)
@@ -88,6 +95,7 @@ public sealed partial class ThemesPage : UserControl
     private void OnUnloaded(object sender, RoutedEventArgs args)
     {
         if (viewModel is null) { return; }
+        thumbnailBatch?.Cancel();
         viewModel.PropertyChanged -= OnModelChanged;
         viewModel.SetPageVisible(false);
     }
@@ -101,7 +109,12 @@ public sealed partial class ThemesPage : UserControl
         {
             PreviewImage.Source = null;
             UpdatePreviewSize(model);
+            RenderCards();
+            RefreshElement();
         }
+        if (args.PropertyName is nameof(ThemePageViewModel.EditorContent) or nameof(ThemePageViewModel.EditorStatus)
+            or nameof(ThemePageViewModel.PreviewAspectRatio) or nameof(ThemePageViewModel.CanEdit))
+        { ApplySceneButton.IsEnabled = !model.IsApplied(model.EditorContent); }
         if (args.PropertyName == nameof(ThemePageViewModel.EditorContent)) { SynchronizeEditor(model.EditorContent); }
         if (args.PropertyName == nameof(ThemePageViewModel.SelectedTemplatePreview)
             && model.SelectedTemplatePreview is ImageSource image)
@@ -112,14 +125,19 @@ public sealed partial class ThemesPage : UserControl
         {
             PreviewImage.Source = null;
         }
+        if (args.PropertyName is nameof(ThemePageViewModel.EditorStatus) or nameof(ThemePageViewModel.CanEdit))
+        { foreach (var refresh in cardRefresh) { refresh(); } }
         if (args.PropertyName == nameof(ThemePageViewModel.CanEdit)) { RefreshEditorEnabled(); }
     }
 
     private void UpdatePreviewSize(ThemePageViewModel model)
     {
-        FrameSurface.Width = model.PreviewWidth;
-        FrameSurface.Height = model.PreviewHeight;
-        FrameViewport.MaxHeight = model.PreviewAspectRatio < 1 ? 360 : double.PositiveInfinity;
+        SceneSurface.Width = FrameSurface.Width = model.PreviewWidth;
+        SceneSurface.Height = FrameSurface.Height = model.PreviewHeight;
+        if (CanvasColumn.ActualWidth > 0) { SetZoom(zoom); }
+        PortraitTab.IsChecked = !model.Landscape;
+        LandscapeTab.IsChecked = model.Landscape;
+        DirectionButton.Content = model.Landscape ? "横屏" : "竖屏";
         PreviewResolution.Text = $"{model.PreviewWidth} × {model.PreviewHeight}";
     }
 
@@ -135,7 +153,7 @@ public sealed partial class ThemesPage : UserControl
         if (scene is null || content == scene || content == requestedScene) { return; }
 
         PreviewImage.Source = null;
-        undo.Clear();
+        undo.Clear(); redo.Clear();
         dragPointer = null;
         dragStart = null;
         dragMoved = false;
@@ -150,7 +168,7 @@ public sealed partial class ThemesPage : UserControl
             return;
         }
 
-        openedItem = new GalleryItem("当前设备主题", restored, null, null);
+        openedItem = new GalleryItem("当前设备主题", restored, null);
         EditorTitle.Text = openedItem.Name;
         SelectElement(restored.Elements.IsEmpty ? -1 : 0, rebuild: true);
         RefreshEditorEnabled();
@@ -187,12 +205,10 @@ public sealed partial class ThemesPage : UserControl
         if (result is OperationResult<SavedThemesResult>.Success loaded)
         {
             LibraryStatus.Text = loaded.Value.ReadWarning is { } warning ? ErrorText(warning) : string.Empty;
-            var items = loaded.Value.Themes.Select(theme => new GalleryItem(theme.Name, theme.Content, theme.Id,
-                theme.Content is ThemeContent.Scene composed
-                    ? ThemePresets.All.FirstOrDefault(preset => preset.Content.Backdrop == composed.Backdrop)?.ImagePath : null)).ToList();
+            var items = loaded.Value.Themes.Select(theme => new GalleryItem(theme.Name, theme.Content, theme.Id)).ToList();
             if (viewModel is { EditorContent: var current } && current is not ThemeContent.Scene && current != ThemeContent.Default)
             {
-                items.Insert(0, new GalleryItem("当前设备主题", current, null, null));
+                items.Insert(0, new GalleryItem("当前设备主题", current, null));
             }
             UpdateGallery(items, selectedId);
         }
@@ -206,11 +222,12 @@ public sealed partial class ThemesPage : UserControl
     {
         galleryItems = items;
         galleryIndex = selectedId is { } id ? Math.Max(0, items.ToList().FindIndex(item => item.SavedId == id)) : 0;
-        PresetTab.IsChecked = !showLibrary;
+        PresetTab.IsChecked = !showLibrary && filter == 1;
+        FeaturedTab.IsChecked = !showLibrary && filter == 2;
         MineTab.IsChecked = showLibrary;
-        Filters.Visibility = VisibleWhen(!showLibrary);
-        foreach (var button in Filters.Children.OfType<ToggleButton>()) { button.IsChecked = Equals(button.Tag, filter.ToString()); }
-        OpenThemeButton.Visibility = VisibleWhen(items.Count != 0);
+        MotionTab.IsChecked = !showLibrary && filter == 3;
+        ImportVideo.Visibility = VisibleWhen(MotionTab.IsChecked == true);
+        ExampleLabel.Visibility = VisibleWhen(!showLibrary && filter != 3);
         EmptyThemes.Visibility = VisibleWhen(showLibrary && items.Count == 0
             && string.IsNullOrEmpty(LibraryStatus.Text));
         RenderCards();
@@ -218,15 +235,101 @@ public sealed partial class ThemesPage : UserControl
 
     private void OnGallerySizeChanged(object sender, SizeChangedEventArgs args)
     {
-        int columns = args.NewSize.Width < 620 ? 2 : 4;
+        int columns = viewModel?.Landscape == true ? 3 : 5;
         if (columns != columnCount) { RenderCards(); }
         SizeCards();
     }
 
+    private CancellationTokenSource? thumbnailBatch;
+    private readonly Dictionary<(ThemeContent Content, SceneCanvas Canvas, long Data, long Minute, bool Example), ImageSource> thumbnails = [];
+
+    private void QueueThumbnails()
+    {
+        thumbnailBatch?.Cancel();
+        thumbnailBatch?.Dispose();
+        thumbnailBatch = null;
+        if (!pageVisible || editing) { return; }
+        thumbnailBatch = new();
+        _ = RefreshThumbnailsAsync(thumbnailBatch.Token);
+    }
+
+    private async Task RefreshThumbnailsAsync(CancellationToken token)
+    {
+        if (viewModel is not { } model) { return; }
+        try
+        {
+            var canvas = new SceneCanvas(model.PreviewWidth, model.PreviewHeight);
+            var live = new Dictionary<int, (ThemeContent.Scene Scene, string State)>();
+            var components = ((App)Application.Current).Components;
+            string State(ThemeContent.Scene scene) => string.Join("\u001e", scene.Elements
+                .Where(e => e.Binding is not null)
+                .Select(e =>
+                {
+                    var reading = components.Read(e.Binding, e.Kind == ThemeElementKind.Usage, e.QuotaPeriod);
+                    return $"{reading.Stale}|{reading.Progress}|{string.Join(",", reading.Trend)}|{string.Join("\u001f", reading.Lines)}";
+                }));
+
+            for (int i = 0; i < cards.Count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var item = galleryItems[i];
+                bool example = !showLibrary;
+                if (showLibrary && item.Content is ThemeContent.Scene personal && personal.Elements.Any(e => e.Binding is not null))
+                { live[i] = (personal, State(personal)); }
+                long data = example ? 0 : ((App)Application.Current).Components.Version;
+                var key = (item.Content, canvas, data, item.Content.IsDynamic ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60 : 0L, example);
+                bool cacheable = item.Content.GetImageAssetId() is null && (example || !item.Content.IsDynamic);
+                if (cacheable && thumbnails.TryGetValue(key, out var cached))
+                {
+                    cards[i].Image.Child = new Image { Source = cached, Stretch = Stretch.Uniform };
+                    continue;
+                }
+                var result = await model.RenderThumbnailAsync(item.Content, canvas, example, token);
+                token.ThrowIfCancellationRequested();
+                if (result.Image is ImageSource source)
+                {
+                    if (cacheable)
+                    {
+                        if (thumbnails.Count >= 36) { thumbnails.Clear(); }
+                        thumbnails[key] = source;
+                    }
+                    cards[i].Image.Child = new Image { Source = source, Stretch = Stretch.Uniform };
+                }
+                else if (result.Error is { } error)
+                {
+                    cards[i].Image.Child = new TextBlock { Text = ErrorText(error), TextWrapping = TextWrapping.Wrap };
+                }
+            }
+            while (live.Count > 0)
+            {
+                await Task.Delay(1000, token);
+                foreach (int index in live.Keys.ToArray())
+                {
+                    token.ThrowIfCancellationRequested();
+                    var previous = live[index];
+                    string current = State(previous.Scene);
+                    if (current == previous.State) { continue; }
+                    var refreshed = await model.RenderThumbnailAsync(previous.Scene, canvas, false, token);
+                    token.ThrowIfCancellationRequested();
+                    if (refreshed.Image is ImageSource image)
+                    { cards[index].Image.Child = new Image { Source = image, Stretch = Stretch.Uniform }; }
+                    else if (refreshed.Error is { } failure)
+                    { cards[index].Image.Child = new TextBlock { Text = ErrorText(failure), TextWrapping = TextWrapping.Wrap }; }
+                    else { continue; }
+                    live[index] = (previous.Scene, current);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        { LibraryStatus.Text = Report(exception, "GalleryPreview", "主题预览未完成"); }
+    }
+
     private void RenderCards()
     {
-        columnCount = GalleryGrid.ActualWidth is > 0 and < 620 ? 2 : 4;
+        columnCount = viewModel?.Landscape == true ? 3 : 5;
         cards.Clear();
+        cardRefresh.Clear();
         GalleryGrid.Children.Clear();
         GalleryGrid.ColumnDefinitions.Clear();
         GalleryGrid.RowDefinitions.Clear();
@@ -243,74 +346,110 @@ public sealed partial class ThemesPage : UserControl
                 Height = 160,
                 Background = WorkspacePalette.GetBrush("WorkspacePreviewBrush"),
                 CornerRadius = new CornerRadius(12),
-                Child = item.ImagePath is { } path
-                    ? new Image { Source = new BitmapImage(new Uri(path)), Stretch = Stretch.UniformToFill }
-                    : new FontIcon { Glyph = "\uE7F4", FontSize = 36 }
+                Child = new ProgressRing { IsActive = true }
             };
-            var name = new TextBlock { Text = item.Name, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = Microsoft.UI.Text.FontWeights.Medium };
-            var panel = new StackPanel { Spacing = 16, Children = { image, name } };
+            int position = index;
             var button = new Button
             {
-                Content = panel, Tag = index,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = image, HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(0, 0, 0, 3), BorderThickness = new Thickness(0),
+                Padding = new Thickness(0), BorderThickness = new Thickness(0),
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent)
             };
             AutomationProperties.SetName(button, item.Name);
-            button.Click += OnCardClick;
-            button.DoubleTapped += OnCardDoubleTapped;
-            Grid.SetColumn(button, index % columnCount);
-            Grid.SetRow(button, index / columnCount);
-            GalleryGrid.Children.Add(button);
+            ToolTipService.SetToolTip(button, item.Name);
+            var tile = new Grid { Children = { button } };
+            bool over = false;
+            var actions = new StackPanel
+            {
+                Orientation = columnCount == 3 ? Orientation.Horizontal : Orientation.Vertical,
+                VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(8), Spacing = 6, Visibility = Visibility.Collapsed
+            };
+            var edit = CardAction("\uE70F", $"编辑{item.Name}");
+            var apply = CardAction("\uE73E", $"应用{item.Name}");
+            var marker = new Border
+            {
+                Background = WorkspacePalette.GetBrush("WorkspaceActionBrush"), CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Child = new TextBlock { Text = "已应用", Foreground = WorkspacePalette.GetBrush("WorkspaceOnActionBrush") }
+            };
+            actions.Children.Add(edit);
+            actions.Children.Add(apply);
+            tile.Children.Add(actions);
+            tile.Children.Add(marker);
+            void Refresh()
+            {
+                bool applied = viewModel?.IsApplied(item.Content) == true;
+                marker.Visibility = VisibleWhen(applied);
+                apply.Visibility = VisibleWhen(!applied);
+                apply.IsEnabled = viewModel?.ApplyCommand.CanExecute(null) == true;
+                actions.Visibility = VisibleWhen(over || button.FocusState != FocusState.Unfocused
+                    || edit.FocusState != FocusState.Unfocused || apply.FocusState != FocusState.Unfocused);
+            }
+            button.Click += async (_, _) => await OpenAsync(position);
+            edit.Click += async (_, _) => await OpenAsync(position);
+            apply.Click += async (_, _) => await ApplyCardAsync(item);
+            tile.PointerEntered += (_, _) => { over = true; Refresh(); };
+            tile.PointerExited += (_, _) => { over = false; Refresh(); };
+            tile.GotFocus += (_, _) => Refresh();
+            tile.LostFocus += (_, _) => DispatcherQueue.TryEnqueue(() => Refresh());
+            Refresh();
+            Grid.SetColumn(tile, index % columnCount);
+            Grid.SetRow(tile, index / columnCount);
+            GalleryGrid.Children.Add(tile);
             cards.Add((button, image));
+            cardRefresh.Add(Refresh);
         }
-        UpdateCardSelection();
         SizeCards();
+        QueueThumbnails();
     }
 
     private void SizeCards()
     {
         if (GalleryGrid.ActualWidth <= 0) { return; }
         double width = (GalleryGrid.ActualWidth - (columnCount - 1) * GalleryGrid.ColumnSpacing) / columnCount;
-        foreach (var card in cards) { card.Image.Height = Math.Max(64, width * 173 / 266); }
+        foreach (var card in cards) { card.Image.Height = Math.Max(64, width / (viewModel?.PreviewAspectRatio ?? 1)); }
     }
 
-    private void OnCardClick(object sender, RoutedEventArgs args)
+    private readonly List<Action> cardRefresh = [];
+
+    private static Button CardAction(string glyph, string name)
     {
-        if (sender is not Button { Tag: int index }) { return; }
-        galleryIndex = index;
-        UpdateCardSelection();
+        var button = new Button { Width = 36, Height = 36, MinWidth = 0, Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(18), Background = WorkspacePalette.GetBrush("WorkspaceInsetBrush"),
+            Content = new FontIcon { Glyph = glyph, FontSize = 16 } };
+        AutomationProperties.SetName(button, name);
+        ToolTipService.SetToolTip(button, name);
+        return button;
     }
 
-    private async void OnCardDoubleTapped(object sender, DoubleTappedRoutedEventArgs args)
+    private async Task ApplyCardAsync(GalleryItem item)
     {
-        if (sender is Button { Tag: int index }) { await OpenAsync(index); }
+        if (viewModel is not { } model || !model.ApplyCommand.CanExecute(null) || model.IsApplied(item.Content)) { return; }
+        if (!model.SetEditorContent(item.Content)) { LibraryStatus.Text = model.ErrorText; return; }
+        model.MarkLocallySaved(item.Content);
+        await model.ApplyCommand.ExecuteAsync(null);
+        LibraryStatus.Text = model.ErrorText.Length > 0 || !model.HasApplicationSave ? model.ErrorText : model.ApplicationText;
+        foreach (var refresh in cardRefresh) { refresh(); }
     }
 
-    private void UpdateCardSelection()
+    private async void OnNewClick(object sender, RoutedEventArgs args)
     {
-        for (int index = 0; index < cards.Count; index++)
-        {
-            bool selected = galleryIndex == index;
-            var (button, border) = cards[index];
-            border.BorderThickness = new Thickness(selected ? 2 : 1);
-            border.BorderBrush = WorkspacePalette.GetBrush(selected ? "WorkspaceActionBrush" : "WorkspaceDividerBrush");
-            AutomationProperties.SetItemStatus(button, selected ? "已选中" : "");
-        }
+        var blank = new GalleryItem("未命名", new ThemeContent.Scene(ThemeBackdrop.Solid, new(23, 25, 29), null, []), null);
+        await OpenAsync(-1, blank);
     }
 
-    private async void OnOpenThemeClick(object sender, RoutedEventArgs args) => await OpenAsync(galleryIndex);
-
-    private async Task OpenAsync(int index)
+    private async Task OpenAsync(int index, GalleryItem? created = null)
     {
-        if (opening || editing || index < 0 || index >= galleryItems.Count || viewModel is not { CanEdit: true } model) { return; }
+        if (opening || editing || created is null && (index < 0 || index >= galleryItems.Count) || viewModel is not { CanEdit: true } model) { return; }
         opening = true;
         try
         {
-            var item = galleryItems[index];
-            if (openedItem == item && scene is not null)
+            galleryIndex = index;
+            var item = created ?? galleryItems[index];
+            if (created is null && openedItem == item && scene is not null)
             {
                 SetEditorVisible(true);
                 return;
@@ -322,14 +461,15 @@ public sealed partial class ThemesPage : UserControl
                     DefaultButton = ContentDialogButton.Close };
                 if (await dialog.ShowAsync() != ContentDialogResult.Primary) { return; }
             }
-            var next = ThemePresets.ToScene(item.Content);
+            var next = ThemePresets.ToScene(item.Content).Upgrade();
             PreviewImage.Source = null;
             if (!SetEditorScene(model, next)) { LibraryStatus.Text = model.ErrorText; return; }
             scene = next;
-            editorBaseline = next;
+            bool importedVideo = created is not null && next.HasVideo;
+            editorBaseline = importedVideo ? new ThemeContent.Scene(ThemeBackdrop.Solid, new(0, 0, 0), null, []) : next;
             openedItem = item;
-            if (item.SavedId.HasValue) { model.MarkLocallySaved(next); }
-            undo.Clear();
+            if (!importedVideo) { model.MarkLocallySaved(next); }
+            undo.Clear(); redo.Clear();
             EditStatus.Text = "";
             EditorTitle.Text = item.Name;
             SelectElement(next.Elements.IsEmpty ? -1 : 0, rebuild: true);
@@ -345,6 +485,14 @@ public sealed partial class ThemesPage : UserControl
     private void SetEditorVisible(bool visible)
     {
         editing = visible;
+        if (visible && viewModel is { } model) { ApplySceneButton.IsEnabled = !model.IsApplied(model.EditorContent); }
+        if (visible) { thumbnailBatch?.Cancel(); }
+        else
+        {
+            PreviewButton.IsChecked = false;
+            OnPreviewClick(PreviewButton, new RoutedEventArgs());
+            if (!showLibrary) { QueueThumbnails(); }
+        }
         Editor.Visibility = VisibleWhen(visible);
         Gallery.Visibility = VisibleWhen(!visible);
         UpdatePreviewActivity();
@@ -352,14 +500,28 @@ public sealed partial class ThemesPage : UserControl
         if (visible) { PreviewInput.Focus(FocusState.Programmatic); }
     }
 
-    private void OnBackClick(object sender, RoutedEventArgs args)
+    private async void OnBackClick(object sender, RoutedEventArgs args)
     {
-        if (saving || viewModel is not { CanEdit: true }) { return; }
-        SetEditorVisible(false);
-        OpenThemeButton.Focus(FocusState.Programmatic);
+        if (saving || viewModel is not { CanEdit: true } model) { return; }
+        if (scene != editorBaseline && model.HasUnsavedExitEdits)
+        {
+            await SaveCopyAsync(true);
+            return;
+        }
+        await ReturnToLibraryAsync();
     }
 
-    private async void OnSaveClick(object sender, RoutedEventArgs args)
+    private async Task ReturnToLibraryAsync()
+    {
+        SetEditorVisible(false);
+        if (showLibrary) { await ShowMineAsync(openedItem?.SavedId); }
+        if (galleryIndex >= 0 && galleryIndex < cards.Count) { cards[galleryIndex].Button.Focus(FocusState.Programmatic); }
+        else { MineTab.Focus(FocusState.Programmatic); }
+    }
+
+    private async void OnSaveClick(object sender, RoutedEventArgs args) => await SaveCopyAsync(false);
+
+    private async Task SaveCopyAsync(bool leaving)
     {
         if (saving || scene is not { } content || openedItem is not { } item || library is null
             || viewModel is not { CanEdit: true } model) { return; }
@@ -367,35 +529,89 @@ public sealed partial class ThemesPage : UserControl
         model.IsBusy = true;
         try
         {
-            var input = new TextBox { Header = "主题名称", MaxLength = FileProfileStore.MaximumThemeNameLength,
+            var input = new TextBox { Header = "副本名称", MaxLength = FileProfileStore.MaximumThemeNameLength,
                 Text = item.SavedId.HasValue ? item.Name : $"我的{item.Name}" };
-            var dialog = new ContentDialog { XamlRoot = XamlRoot, RequestedTheme = ElementTheme.Dark, Title = "保存主题",
-                Content = new StackPanel { Spacing = 16, Children = {
-                    new TextBlock { Text = "将当前布局保存到「我的主题」。", TextWrapping = TextWrapping.Wrap }, input } },
-                PrimaryButtonText = "保存", CloseButtonText = "取消", DefaultButton = ContentDialogButton.Primary };
-            input.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(input.Text);
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) { return; }
-            string name = input.Text.Trim();
-            Guid id = item.SavedId ?? Guid.NewGuid();
-            var result = await library.SaveThemeAsync(new SavedTheme(id, name, content), CancellationToken.None);
-            if (result is not OperationResult<Unit>.Success) { EditStatus.Text = ResultText(result, "主题保存未完成"); return; }
-
-            model.MarkLocallySaved(content);
-            openedItem = null;
-            editorBaseline = content;
-            SetEditorVisible(false);
-            await ShowMineAsync(id);
-            if (string.IsNullOrEmpty(LibraryStatus.Text)) { LibraryStatus.Text = $"已保存「{name}」"; }
-            OpenThemeButton.Focus(FocusState.Programmatic);
+            var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = WorkspacePalette.GetBrush("WorkspaceErrorBrush") };
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot, RequestedTheme = ElementTheme.Dark,
+                Title = leaving ? "保存更改后返回主题库？" : "保存副本",
+                Content = new StackPanel { Spacing = 12, Children = { input, warning } },
+                PrimaryButtonText = leaving ? "保存并返回" : "保存",
+                SecondaryButtonText = leaving ? "放弃更改" : "",
+                CloseButtonText = leaving ? "继续编辑" : "取消",
+                DefaultButton = ContentDialogButton.Primary
+            };
+            Guid? replace = null;
+            Guid copyId = Guid.NewGuid();
+            input.TextChanged += (_, _) =>
+            {
+                dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(input.Text);
+                replace = null;
+                warning.Text = "";
+                dialog.PrimaryButtonText = leaving ? "保存并返回" : "保存";
+            };
+            dialog.PrimaryButtonClick += async (_, args) =>
+            {
+                var deferral = args.GetDeferral();
+                args.Cancel = true;
+                input.IsEnabled = false;
+                try
+                {
+                    string name = input.Text.Trim();
+                    var loaded = await library.LoadThemesAsync(CancellationToken.None);
+                    if (loaded is not OperationResult<SavedThemesResult>.Success existing)
+                    { warning.Text = ResultText(loaded, "主题库读取失败"); return; }
+                    var matches = existing.Value.Themes.Where(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (matches.Count > 1) { warning.Text = "有多个同名副本，请换一个名称。"; return; }
+                    if (matches.Count == 1 && matches[0].Id != replace)
+                    {
+                        replace = matches[0].Id;
+                        warning.Text = "已有同名副本，请改名或确认替换。";
+                        dialog.PrimaryButtonText = leaving ? "替换并返回" : "替换";
+                        return;
+                    }
+                    Guid id = matches.Count == 1 ? matches[0].Id : copyId;
+                    var result = await library.SaveThemeAsync(new SavedTheme(id, name, content), CancellationToken.None);
+                    if (result is not OperationResult<Unit>.Success)
+                    { warning.Text = ResultText(result, "副本保存未完成"); return; }
+                    model.MarkLocallySaved(content);
+                    openedItem = new GalleryItem(name, content, id);
+                    editorBaseline = content;
+                    EditorTitle.Text = name;
+                    EditStatus.Text = string.Empty;
+                    CopySaved?.Invoke("已保存");
+                    args.Cancel = false;
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                { warning.Text = Report(exception, "ThemeLibrarySave", "副本保存未完成"); }
+                finally
+                {
+                    input.IsEnabled = true;
+                    if (args.Cancel) { input.Focus(FocusState.Programmatic); }
+                    deferral.Complete();
+                }
+            };
+            var result = await dialog.ShowAsync();
+            model.IsBusy = false;
+            if (result == ContentDialogResult.Secondary && editorBaseline is { } original)
+            {
+                if (!SetEditorScene(model, original)) { return; }
+                scene = original;
+                model.MarkLocallySaved(original);
+                undo.Clear();
+                redo.Clear();
+                SelectElement(original.Elements.IsEmpty ? -1 : 0, true);
+            }
+            if (leaving && result != ContentDialogResult.None) { await ReturnToLibraryAsync(); }
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            EditStatus.Text = Report(exception, "ThemeLibrarySave", "主题保存未完成");
-        }
+        { EditStatus.Text = Report(exception, "ThemeLibrarySave", "主题保存未完成"); }
         finally
         {
             saving = false;
             model.IsBusy = false;
+            RefreshEditorEnabled();
         }
     }
 
@@ -411,16 +627,20 @@ public sealed partial class ThemesPage : UserControl
     private string Report(Exception exception, string operation, string reason) =>
         $"{reason}。错误编号：{reporter!.Report(exception, operation).ErrorId}";
 
-    private void OnEditorSizeChanged(object sender, SizeChangedEventArgs args)
+    private void OnDirectionClick(object sender, RoutedEventArgs args)
     {
-        bool stacked = args.NewSize.Width < 710;
-        EditorLayout.ColumnDefinitions[1].Width = new GridLength(stacked ? 0 : 260);
-        EditorLayout.ColumnSpacing = stacked ? 0 : 28;
-        EditorLayout.RowSpacing = stacked ? 20 : 0;
-        Grid.SetColumn(PropertyColumn, stacked ? 0 : 1);
-        Grid.SetRow(PropertyColumn, stacked ? 1 : 0);
-        PropertyColumn.BorderThickness = stacked ? new Thickness(0, 1, 0, 0) : new Thickness(1, 0, 0, 0);
-        PropertyColumn.Padding = stacked ? new Thickness(0, 12, 0, 0) : new Thickness(20, 0, 0, 0);
+        if (viewModel is not { } model || dragPointer is not null) { return; }
+        model.SelectDirection(ReferenceEquals(sender, DirectionButton) ? !model.Landscape : ReferenceEquals(sender, LandscapeTab));
+        UpdatePreviewSize(model);
+    }
+
+    private void OnPreviewClick(object sender, RoutedEventArgs args)
+    {
+        bool previewing = PreviewButton.IsChecked == true;
+        SelectionOverlay.Visibility = LayerPanel.Visibility = PropertyColumn.Visibility = VisibleWhen(!previewing);
+        PreviewInput.IsHitTestVisible = !previewing;
+        Grid.SetColumn(CanvasColumn, previewing ? 0 : 1);
+        Grid.SetColumnSpan(CanvasColumn, previewing ? 3 : 1);
     }
 
     private static Visibility VisibleWhen(bool value) => value ? Visibility.Visible : Visibility.Collapsed;

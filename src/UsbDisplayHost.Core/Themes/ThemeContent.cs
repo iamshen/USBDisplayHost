@@ -38,7 +38,11 @@ public abstract record ThemeContent
 
     public string? GetImageAssetId() => this switch { Image image => image.AssetId, Scene scene => scene.AssetId, _ => null };
 
-    public bool IsDynamic => this is Clock or Dashboard || this is Scene { Elements.IsDefault: false } scene
+    public bool HasVideo => this is Scene { Elements.IsDefault: false } scene && scene.Elements.Any(e => e.IsVideo);
+    public bool HasMotion => this is Scene { Backdrop: ThemeBackdrop.Kitten or ThemeBackdrop.Breeze or ThemeBackdrop.Orbit
+        or >= ThemeBackdrop.RainLoft and <= ThemeBackdrop.StarWhale } || HasVideo;
+
+    public bool IsDynamic => HasMotion || this is Clock or Dashboard || this is Scene { Elements.IsDefault: false } scene
         && scene.Elements.Any(element => element.Kind is not (ThemeElementKind.Image or ThemeElementKind.Text));
 
     public static ThemeContent Default { get; } = new Image(null, ImageFit.Contain, new RgbColor(20, 23, 27));

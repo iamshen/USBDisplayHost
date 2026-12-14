@@ -19,6 +19,9 @@ namespace UsbDisplayHost.WinUI;
 
 public partial class App : Application
 {
+    internal Core.Themes.ComponentData Components { get; } = new(TimeProvider.System);
+    internal Windows.Components.LocalDisplayBridge Bridge { get; }
+
     private readonly DiagnosticLog diagnostics;
     private readonly ApplicationDataPaths paths;
     private readonly WinUiDispatcher dispatcher;
@@ -30,6 +33,7 @@ public partial class App : Application
 
     internal App(DiagnosticLog diagnostics, ApplicationDataPaths paths, DispatcherQueue queue, bool uiOnly, string? updatedTo)
     {
+        Bridge = new(Components);
         this.diagnostics = diagnostics;
         this.paths = paths;
         this.uiOnly = uiOnly;
@@ -59,10 +63,10 @@ public partial class App : Application
                 .FirstOrDefault(attribute => attribute.Key == "BetaUpdateRepository")?.Value;
             var updateService = GitHubAppUpdateService.ForBeta(paths, diagnostics, !uiOnly, updateRepository);
             var updates = new AppUpdateViewModel(updateService, settings, dispatcher, diagnostics, updateService.ReleasePageUrl,
-                updateService.ReleasePageUrl is null ? "此 Beta 包未配置在线更新。可使用测试方提供的完整安装包。" : null);
+                updateService.ReleasePageUrl is null ? "当前版本需使用安装包更新。" : null);
             settings.Updates = updates;
             var assets = new FileAssetStore(paths, new WpfImageValidator(diagnostics), storage);
-            var renderer = new WpfFrameRenderer(assets, TimeProvider.System, diagnostics);
+            var renderer = new WpfFrameRenderer(assets, TimeProvider.System, diagnostics, Components);
             var metrics = new MetricSamplingService(new WindowsHostMetricProvider(TimeProvider.System, diagnostics),
                 TimeProvider.System, diagnostics);
             var decoder = new WinUiFramePreviewDecoder(dispatcher);
@@ -86,6 +90,7 @@ public partial class App : Application
 
             await deviceSettings.InitializeAsync();
             window = new MainWindow(log, workspace, devices, themes, deviceSettings, diagnosticsView, settings, profiles, diagnostics, uiOnly);
+            window.Closed += (_, _) => Bridge.Dispose();
             var modeNotice = new ModeSwitchNoticeService(settingsService, window.ConfirmModeSwitchAsync);
             devices.AttachModeSwitchConfirmation(modeNotice.ConfirmAsync);
             lifetime.AttachNotices(new WorkspaceNoticeLifetime(dispatcher, window.ShowNotice, devices, themes, deviceSettings, diagnostics));

@@ -4,7 +4,7 @@ using UsbDisplayHost.Core.Themes;
 
 namespace UsbDisplayHost.Windows.Storage;
 
-public sealed partial class FileAssetStore : IAssetStore, IAssetCleanupStore
+public sealed partial class FileAssetStore : IAssetStore, IVideoAssetStore, IAssetCleanupStore
 {
     private readonly ApplicationDataPaths paths;
     private readonly IImageValidator validator;
@@ -25,15 +25,36 @@ public sealed partial class FileAssetStore : IAssetStore, IAssetCleanupStore
     }
 
     public Task<OperationResult<ImportedAsset>> ImportAsync(string sourcePath, CancellationToken cancellationToken) =>
+        ImportCoreAsync(sourcePath, null, null, cancellationToken);
+
+    public Task<OperationResult<ImportedAsset>> ImportLoopAsync(Stream source, ImageInfo info, CancellationToken token) =>
+        ImportCoreAsync(null, source, info, token);
+
+    private Task<OperationResult<ImportedAsset>> ImportCoreAsync(string? sourcePath, Stream? loop, ImageInfo? info,
+        CancellationToken cancellationToken) =>
         boundary.RunAsync<ImportedAsset>(async () =>
         {
-            await using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read,
+            await using var file = sourcePath is null ? null : new FileStream(sourcePath, FileMode.Open, FileAccess.Read,
                 FileShare.Read, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            var header = await Task.Run(() => ImageInputInspector.Inspect(source, cancellationToken),
-                cancellationToken).ConfigureAwait(false);
-            if (header is OperationResult<ImageInfo>.Failure failure)
+            var source = file ?? loop!;
+            if (loop is null)
             {
-                return new OperationResult<ImportedAsset>.Failure(failure.Error);
+                var header = await Task.Run(() => ImageInputInspector.Inspect(source, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
+                if (header is OperationResult<ImageInfo>.Failure failure)
+                {
+                    return new OperationResult<ImportedAsset>.Failure(failure.Error);
+                }
+            }
+            else
+            {
+                loop.Position = 0;
+                using var first = VideoLoop.ReadFrame(loop, TimeSpan.Zero);
+                if (await validator.ValidateAsync(first, cancellationToken).ConfigureAwait(false)
+                    is not OperationResult<ImageInfo>.Success valid || valid.Value.Width != info?.Width || valid.Value.Height != info.Height)
+                {
+                    return new OperationResult<ImportedAsset>.Failure(AppError.Create("InvalidLoop", "视频无法读取", "请选择其他片段"));
+                }
             }
 
             ImageInfo importedImage;
@@ -51,7 +72,8 @@ public sealed partial class FileAssetStore : IAssetStore, IAssetCleanupStore
                     await source.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
                     await output.FlushAsync(cancellationToken).ConfigureAwait(false);
                     output.Position = 0;
-                    var validation = await validator.ValidateAsync(output, cancellationToken).ConfigureAwait(false);
+                    var validation = info is null ? await validator.ValidateAsync(output, cancellationToken).ConfigureAwait(false)
+                        : new OperationResult<ImageInfo>.Success(info);
                     if (validation is OperationResult<ImageInfo>.Failure invalid)
                     {
                         return new OperationResult<ImportedAsset>.Failure(invalid.Error);
