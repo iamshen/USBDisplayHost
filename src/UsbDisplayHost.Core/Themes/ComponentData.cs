@@ -83,19 +83,21 @@ public sealed class ComponentData(TimeProvider clock)
                 bool fullGrant = owned.Length >= 64;
                 if (fullGrant || latest.Count >= 512)
                 {
+                    var retention = TimeSpan.FromDays(1);
+                    foreach (var key in retired.Where(x => now - x.Value >= retention).Select(x => x.Key).ToArray())
+                    { retired.Remove(key); }
+                    var counts = retired.Keys.Where(k => k != value.Key)
+                        .GroupBy(k => (k.Source, k.Channel)).ToDictionary(g => g.Key, g => g.Count());
+                    bool hasRoom = retired.Count < 1024 || retired.ContainsKey(value.Key);
                     var victim = (fullGrant ? owned.AsEnumerable() : latest.Values.AsEnumerable())
                         .Select(x => x.Value)
                         .Where(x => x.Disconnected || now - x.ObservedAt >= TimeSpan.FromSeconds(x.TtlSeconds))
+                        .Where(x => now - x.ObservedAt >= retention
+                            || hasRoom && counts.GetValueOrDefault((x.Key.Source, x.Key.Channel)) < 128)
                         .MinBy(x => x.ObservedAt);
                     if (victim is null) { return false; }
-                    foreach (var key in retired.Where(x => now - x.Value >= TimeSpan.FromDays(1)).Select(x => x.Key).ToArray())
-                    { retired.Remove(key); }
-                    if (now - victim.ObservedAt < TimeSpan.FromDays(1))
+                    if (now - victim.ObservedAt < retention)
                     {
-                        bool SameGrant(ComponentKey key) => key.Source == victim.Key.Source && key.Channel == victim.Key.Channel;
-                        if (retired.Count >= 1024 && !retired.ContainsKey(value.Key)
-                            || retired.Keys.Count(SameGrant) >= 128 && !(SameGrant(value.Key) && retired.ContainsKey(value.Key)))
-                        { return false; }
                         retired.Remove(value.Key);
                         retired[victim.Key] = victim.ObservedAt;
                     }

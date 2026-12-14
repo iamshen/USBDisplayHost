@@ -18,7 +18,7 @@ public static class DisplayMcp
             "account":{"$ref":"#/$defs/alias"},"model":{"$ref":"#/$defs/alias"},"objectId":{"$ref":"#/$defs/alias"},
             "platform":{"$ref":"#/$defs/alias"},
             "windows":{"type":"array","maxItems":12,"items":{
-              "type":"object","required":["period"],"oneOf":[{"required":["remainingPct"],"not":{"required":["limit"]}},{"required":["remaining"],"not":{"required":["remainingPct"]}}],
+              "type":"object","required":["period"],"oneOf":[{"required":["remainingPct"]},{"required":["remaining"]}],"if":{"required":["limit"]},"then":{"required":["remaining"]},
               "properties":{"period":{"$ref":"#/$defs/alias"},"remainingPct":{"type":"number","minimum":0,"maximum":100},
                 "remaining":{"$ref":"#/$defs/count"},"limit":{"type":"integer","minimum":1},"resetAt":{"type":"string","format":"date-time"}},
               "additionalProperties":false}},
