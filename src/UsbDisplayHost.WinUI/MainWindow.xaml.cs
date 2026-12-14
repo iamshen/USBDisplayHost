@@ -17,10 +17,12 @@ public sealed partial class MainWindow : Window
     private const int DefaultWidth = 1180;
     private const int DefaultHeight = 820;
     private const int DefaultDpi = 96;
+    private readonly DevicesPageViewModel devices;
     private readonly StartupLog log;
     private readonly WorkspaceViewModel workspace;
     private readonly ApplicationSettingsPageViewModel settings;
     private string? selectedPage;
+    private readonly DispatcherTimer noticeTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool dialogOpen;
     private bool workspaceVisible;
 
@@ -40,16 +42,21 @@ public sealed partial class MainWindow : Window
 
         DevicesView.InitializeView(devices, reporter, uiOnly);
         ThemesView.InitializeView(themes, profiles, reporter);
-        DeviceSettingsView.InitializeView(deviceSettings);
-        DiagnosticsView.InitializeView(diagnostics, reporter);
+        DevicesView.InitializeSettings(deviceSettings);
+        ConnectionIcon.DataContext = devices;
+        this.devices = devices;
+        ThemesView.CopySaved += OnOperationSucceeded;
+        devices.OperationSucceeded += OnOperationSucceeded;
+        DiagnosticsView.InitializeView(diagnostics, devices, reporter);
+        DiagnosticsView.RecoveryRequested += (_, _) => SelectPage("Devices");
         AppSettingsView.InitializeView(settings, uiOnly);
         DevicesView.DiagnosticsRequested += OnDiagnosticsRequested;
-        DevicesView.ThemeRequested += OnThemeRequested;
         SelectPage("Devices");
         WorkspaceNavigation.SelectionChanged += OnNavigationSelectionChanged;
         settings.PropertyChanged += OnSettingsChanged;
         workspace.PropertyChanged += OnWorkspaceChanged;
         Closed += OnClosed;
+        noticeTimer.Tick += OnNoticeTimeout;
     }
 
     internal void RestoreAndActivate()
@@ -62,17 +69,27 @@ public sealed partial class MainWindow : Window
         Activate();
     }
 
+    private void OnOperationSucceeded(string message) => ShowNotice(message, false);
+
     internal void ShowNotice(string message, bool failed)
     {
         if (string.IsNullOrWhiteSpace(message)) { return; }
-        WorkspaceNotice.Message = message;
-        WorkspaceNotice.Severity = failed ? InfoBarSeverity.Error : InfoBarSeverity.Success;
-        WorkspaceNotice.Visibility = Visibility.Visible;
-        WorkspaceNotice.IsOpen = true;
+        noticeTimer.Stop();
+        NoticeMessage.Text = message;
+        NoticeCheck.Visibility = VisibleWhen(!failed);
+        NoticeWarning.Visibility = DismissNotice.Visibility = VisibleWhen(failed);
+        NoticeToast.IsHitTestVisible = failed;
+        NoticeToast.Visibility = Visibility.Visible;
+        if (!failed) { noticeTimer.Start(); }
     }
 
-    private void OnNoticeClosed(InfoBar sender, InfoBarClosedEventArgs args) =>
-        sender.Visibility = Visibility.Collapsed;
+    private void OnNoticeTimeout(object? sender, object args)
+    {
+        noticeTimer.Stop();
+        NoticeToast.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnDismissNotice(object sender, RoutedEventArgs args) => NoticeToast.Visibility = Visibility.Collapsed;
 
     internal async Task<WindowExitChoice> ShowExitDecisionAsync(string message, WindowExitPrompt prompt, CancellationToken token)
     {
@@ -173,7 +190,6 @@ public sealed partial class MainWindow : Window
 
     private void OnDiagnosticsRequested(object? sender, EventArgs args) => OpenPage("Diagnostics");
 
-    private void OnThemeRequested(object? sender, EventArgs args) => OpenPage("Themes");
 
     private void OpenPage(string page)
     {
@@ -188,11 +204,13 @@ public sealed partial class MainWindow : Window
     {
         if (page is null || page == selectedPage) { return; }
         selectedPage = page;
+        // 屏幕页底部是画面工具栏，反馈使用设备标题行中间的留白。
+        NoticeToast.VerticalAlignment = page == "Devices" ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+        NoticeToast.Margin = page == "Devices" ? new Thickness(24, 18, 24, 0) : new Thickness(24, 0, 24, 32);
         WorkspaceNavigation.SelectedItem = WorkspaceNavigation.Items.First(item => Equals(item.Tag, page));
 
         DevicesView.Visibility = VisibleWhen(page == "Devices");
         ThemesView.Visibility = VisibleWhen(page == "Themes");
-        DeviceSettingsView.Visibility = VisibleWhen(page == "DeviceSettings");
         DiagnosticsView.Visibility = VisibleWhen(page == "Diagnostics");
         AppSettingsView.Visibility = VisibleWhen(page == "AppSettings");
         SetWorkspaceVisible(workspaceVisible);
@@ -232,10 +250,13 @@ public sealed partial class MainWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
+        noticeTimer.Stop();
+        ThemesView.CopySaved -= OnOperationSucceeded;
+        devices.OperationSucceeded -= OnOperationSucceeded;
+        noticeTimer.Tick -= OnNoticeTimeout;
         WorkspaceNavigation.SelectionChanged -= OnNavigationSelectionChanged;
         settings.PropertyChanged -= OnSettingsChanged;
         DevicesView.DiagnosticsRequested -= OnDiagnosticsRequested;
-        DevicesView.ThemeRequested -= OnThemeRequested;
         SetWorkspaceVisible(false);
         workspace.PropertyChanged -= OnWorkspaceChanged;
         log.Write("主窗口已关闭");

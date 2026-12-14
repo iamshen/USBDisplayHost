@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>主题库 · 竖屏</title>
+</head>
+<body>
+<style>*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}body,button{font:15px "Segoe UI","Microsoft YaHei",sans-serif}header,nav,.row,.bar,footer{display:flex;align-items:center;gap:14px}header{height:62px;background:#111316;padding:0 26px;gap:38px}nav{gap:6px}button{color:inherit;border:0;background:#30343b;padding:10px 18px;border-radius:7px;font-weight:500}nav button,.quiet{background:transparent;color:#bec4cb}.on{background:#30343b;color:white}.primary{background:#d3f785;color:#1a2711;font-weight:650}.grow{flex:1}.muted,small{color:#b2b9c2}small{font-size:13px}.lime{color:#d3f785}h1{font-size:28px;letter-spacing:-.6px}h2{font-size:20px}h3{font-size:16px}main{padding:30px 40px}.bar{justify-content:space-between}p{line-height:1.65;color:#bec4cc}.row{padding:19px 0;border-bottom:1px solid #34383e}.panel{background:#21242a;border-radius:13px;padding:24px}.field{background:#121418;border:1px solid #484d54;border-radius:6px;padding:10px 14px;min-width:100px}.face{position:relative;overflow:hidden;border-radius:7px;text-align:center;isolation:isolate;font-variant-numeric:tabular-nums;line-height:1}.face img,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.shade{z-index:-1;background:linear-gradient(#06101d88,transparent 63%,#0007)}.face strong{display:block;font-weight:500}.caption{margin-top:9px;font-size:15px}.rail{width:225px;background:#1d2025;padding:22px}.block{padding:14px 12px;border-radius:7px}.line{height:5px;border-radius:3px;background:#444951;margin:12px 0}.line div{height:100%;background:#cff587;border-radius:3px}footer{position:absolute;bottom:0;left:0;right:0;height:74px;padding:0 36px;border-top:1px solid #36393e;background:#1b1e22}.catalog.vertical{column-gap:14px}.catalog{gap:16px;justify-content:center;overflow-y:auto;max-height:638px;padding:4px 0 12px;scrollbar-width:thin;scrollbar-color:#535b66 transparent}.catalog section,.sample{position:relative;border-radius:7px}.current{outline:2px solid #d3f785;outline-offset:1px}.mark{position:absolute;bottom:10px;right:10px;display:grid;place-items:center;width:30px;height:30px;background:#d3f785;color:#16220b;border-radius:50%}.sample .tools{display:none}.sample.show .tools{display:flex;opacity:1;pointer-events:auto}.tools{position:absolute;right:12px;top:12px;display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity .14s}.vertical .tools{flex-direction:column}.catalog section:hover .tools,.catalog section:focus-within .tools{opacity:1;pointer-events:auto}.tools button{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;padding:0;background:#101319e8;color:white;box-shadow:0 2px 8px #0004;cursor:pointer}.tools button[title="应用"]{background:#d3f785;color:#142109}.tools button:hover{filter:brightness(1.18)}.tools button:focus-visible{outline:2px solid white;outline-offset:2px}@media(hover:none){.tools{opacity:1;pointer-events:auto}}.flip{display:flex;align-items:center;gap:4px;background:#101215;padding:4px;border-radius:8px}.flip label{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:5px;cursor:pointer;color:#bbc3cc}.flip label:has(input:checked){background:#373d45;color:white}.flip input{position:absolute;opacity:0;width:1px}.flip label:focus-within{outline:2px solid #d3f785}.catalog{display:none}main:has(.portrait:checked) .vertical,main:has(.landscape:checked) .horizontal{display:grid}header{height:76px;position:relative;justify-content:center;padding:16px 0 0;background:transparent}header nav{height:48px;padding:6px 8px 6px 6px;gap:4px;border-radius:30px;background:#30394d;box-shadow:inset 0 1px #ffffff0d}header nav button{height:36px;min-width:72px;padding:0 20px;border-radius:22px;color:#d4d9e5;font-size:14px}header nav button.on{background:#fafafd;color:#1f2531;font-weight:600;box-shadow:0 1px 4px #0002}header nav button:focus-visible{outline:2px solid white;outline-offset:2px}.monitor{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#1b2130;margin-right:4px}.win{position:absolute;right:16px;top:6px;color:#c9ced8;font:14px Segoe UI;word-spacing:28px}.flip .quiet{padding:8px 12px}main:has(.feeds:checked) .catalog section:not(.feed),main:has(.art:checked) .feed,main:has(.art:checked) .demo{display:none}.flip .quiet{padding:8px 12px}</style>
+<div style="width:1164px;height:812px;background:#17191d;color:#f5f6f7;position:relative;overflow:hidden">
+<header>
+<nav aria-label="页面导航">
+<span class="monitor" role="img" aria-label="F101　·　已连接" title="F101　·　已连接">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f1f4ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="2" y="3" width="20" height="13" rx="2"/>
+<path d="M12 16v4m-5 0h10"/>
+<path d="m8 9 3 3 5-6"/>
+</svg>
+</span>
+<button class="">屏幕</button>
+<button class="on" aria-current="page">主题</button>
+<button class="">诊断</button>
+<button class="">偏好设置</button>
+</nav>
+<span class="win">─ □ ×</span>
+</header>
+<main style="padding:12px 40px">
+<div class="bar" style="margin-bottom:22px">
+<div class="flip" role="radiogroup" aria-label="主题分类">
+<label>
+<input type="radio" name="group" class="feeds" checked="checked">信息</label>
+<label>
+<input type="radio" name="group" class="art">精选</label>
+<button class="quiet">我的主题</button>
+</div>
+<div class="flip" role="radiogroup" aria-label="主题画幅">
+<label>
+<input type="radio" class="portrait" name="orientation" checked="checked">
+<span style="width:11px;height:20px;border:1.5px solid currentColor;border-radius:2px">
+</span>竖屏</label>
+<label>
+<input type="radio" class="landscape" name="orientation" >
+<span style="width:20px;height:11px;border:1.5px solid currentColor;border-radius:2px">
+</span>横屏</label>
+</div>
+<div class="bar">
+<small class="demo">示例数据</small>
+<button>＋ 新建</button>
+</div>
+</div>
+<div class="catalog vertical" style="grid-template-columns:repeat(5,204px);grid-auto-rows:544px">
+<section class="feed">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/AI 剩余额度竖屏预览.png" alt="AI 剩余额度竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑AI 剩余额度" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用AI 剩余额度" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/智能体动态竖屏预览.png" alt="智能体动态竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑智能体动态" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用智能体动态" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/今日 Token 用量竖屏预览.png" alt="今日 Token 用量竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑今日 Token 用量" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用今日 Token 用量" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/今日待办竖屏预览.png" alt="今日待办竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑今日待办" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用今日待办" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/城市天气竖屏预览.png" alt="城市天气竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑城市天气" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用城市天气" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/主机与副屏温度竖屏预览.png" alt="主机与副屏温度竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑主机与副屏温度" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用主机与副屏温度" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/跨平台粉丝竖屏预览.png" alt="跨平台粉丝竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑跨平台粉丝" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用跨平台粉丝" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/视频播放趋势竖屏预览.png" alt="视频播放趋势竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑视频播放趋势" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用视频播放趋势" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/构建进度竖屏预览.png" alt="构建进度竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑构建进度" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用构建进度" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="current">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/弦光竖屏预览.png" alt="弦光竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑弦光" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+</div>
+<span class="mark" role="img" aria-label="已应用" title="已应用">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+<rect x="2" y="3" width="20" height="14" rx="2"/>
+<path d="M8 10l3 3 5-6M12 17v4m-5 0h10"/>
+</svg>
+</span>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/朱砂活字竖屏预览.png" alt="朱砂活字竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑朱砂活字" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用朱砂活字" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/矩阵负载竖屏预览.png" alt="矩阵负载竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑矩阵负载" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用矩阵负载" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/暮山竖屏预览.png" alt="暮山竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑暮山" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用暮山" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/纸白日历竖屏预览.png" alt="纸白日历竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑纸白日历" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用纸白日历" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/像素巡游竖屏预览.png" alt="像素巡游竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑像素巡游" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用像素巡游" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/双环仪表竖屏预览.png" alt="双环仪表竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑双环仪表" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用双环仪表" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/向阳竖屏预览.png" alt="向阳竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑向阳" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用向阳" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+</div>
+<div class="catalog horizontal" style="grid-template-columns:repeat(3,344px);grid-auto-rows:129px">
+<section class="feed">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/AI 剩余额度横屏预览.png" alt="AI 剩余额度横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑AI 剩余额度" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用AI 剩余额度" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/智能体动态横屏预览.png" alt="智能体动态横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑智能体动态" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用智能体动态" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/今日 Token 用量横屏预览.png" alt="今日 Token 用量横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑今日 Token 用量" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用今日 Token 用量" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/今日待办横屏预览.png" alt="今日待办横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑今日待办" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用今日待办" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/城市天气横屏预览.png" alt="城市天气横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑城市天气" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用城市天气" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/主机与副屏温度横屏预览.png" alt="主机与副屏温度横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑主机与副屏温度" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用主机与副屏温度" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/跨平台粉丝横屏预览.png" alt="跨平台粉丝横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑跨平台粉丝" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用跨平台粉丝" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/视频播放趋势横屏预览.png" alt="视频播放趋势横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑视频播放趋势" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用视频播放趋势" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section class="feed">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/构建进度横屏预览.png" alt="构建进度横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑构建进度" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用构建进度" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/弦光横屏预览.png" alt="弦光横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑弦光" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用弦光" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/朱砂活字横屏预览.png" alt="朱砂活字横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑朱砂活字" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用朱砂活字" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/矩阵负载横屏预览.png" alt="矩阵负载横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑矩阵负载" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用矩阵负载" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/暮山横屏预览.png" alt="暮山横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑暮山" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用暮山" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/纸白日历横屏预览.png" alt="纸白日历横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑纸白日历" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用纸白日历" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/像素巡游横屏预览.png" alt="像素巡游横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑像素巡游" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用像素巡游" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/双环仪表横屏预览.png" alt="双环仪表横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑双环仪表" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用双环仪表" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+<section>
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/向阳横屏预览.png" alt="向阳横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑向阳" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用向阳" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</section>
+</div>
+</main>
+</div>
+</body>
+</html>

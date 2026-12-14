@@ -4,7 +4,7 @@ using UsbDisplayHost.Core.Transport;
 
 namespace UsbDisplayHost.Core.Sessions;
 
-public enum DeviceAction { ApplyContent, SetBrightness, SwitchMode, SetPower, SaveDraft, Connect, ApplySettings, Pause, Resume, Recover, QueryState }
+public enum DeviceAction { ApplyContent, SetBrightness, SwitchMode, SetPower, SaveDraft, Connect, ApplySettings, Pause, Resume, Recover, QueryState, Stop }
 
 public static class OperationAvailability
 {
@@ -56,11 +56,14 @@ public static class OperationAvailability
             DeviceAction.ApplyContent or DeviceAction.ApplySettings when !Ad102V2SourceProtocol.SupportsThemeSize(capabilities.Width, capabilities.Height) =>
                 Reject("ResolutionMismatch", "设备分辨率与兼容基线不一致", "请核对样机描述符，不能自动改分辨率"),
             DeviceAction.ApplyContent or DeviceAction.ApplySettings => new OperationResult<Unit>.Success(default),
+            DeviceAction.Stop when snapshot.Mode == DeviceMode.Theme && snapshot.Power == PowerState.On
+                && snapshot.Streaming is StreamingState.Running or StreamingState.Paused =>
+                new OperationResult<Unit>.Success(default),
             DeviceAction.Pause when snapshot.Mode == DeviceMode.Theme && snapshot.Streaming == StreamingState.Running =>
                 new OperationResult<Unit>.Success(default),
             DeviceAction.Resume when snapshot.Mode == DeviceMode.Theme && snapshot.Power == PowerState.On
                 && snapshot.Streaming == StreamingState.Paused => new OperationResult<Unit>.Success(default),
-            DeviceAction.Pause or DeviceAction.Resume => Reject("StreamingActionUnavailable", "当前推流状态不允许该操作", "请核对模式、电源和推流状态"),
+            DeviceAction.Pause or DeviceAction.Resume or DeviceAction.Stop => Reject("StreamingActionUnavailable", "当前推流状态不允许该操作", "请核对模式、电源和推流状态"),
             DeviceAction.SetBrightness => RequireCommand(capabilities, DeviceCommand.SetBrightness),
             DeviceAction.SwitchMode => RequireCommand(capabilities, DeviceCommand.SwitchMode),
             DeviceAction.SetPower => RequireCommand(capabilities, DeviceCommand.SetPower),

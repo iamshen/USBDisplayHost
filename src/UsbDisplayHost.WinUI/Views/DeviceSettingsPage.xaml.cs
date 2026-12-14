@@ -1,8 +1,9 @@
 using System.ComponentModel;
-using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using UsbDisplayHost.Core.Configuration;
+using UsbDisplayHost.Core.Devices;
 using UsbDisplayHost.Core.Sessions;
 using UsbDisplayHost.WinUI.ViewModels;
 
@@ -12,7 +13,6 @@ public sealed partial class DeviceSettingsPage : Page
 {
     private DeviceSettingsPageViewModel? viewModel;
     private bool subscribed;
-    private bool synchronizingQuality;
     private bool synchronizingBrightness;
 
     public DeviceSettingsPage()
@@ -25,14 +25,17 @@ public sealed partial class DeviceSettingsPage : Page
     internal void InitializeView(DeviceSettingsPageViewModel viewModel)
     {
         this.viewModel = viewModel;
-        RotationBox.ItemsSource = viewModel.Rotations.ToArray();
-        FrameRateBox.ItemsSource = viewModel.FrameRates.ToArray();
-        DataContext = viewModel;
-        RefreshRotation(viewModel);
+        BrightnessSlider.AddHandler(PointerPressedEvent, new PointerEventHandler(OnBrightnessPressed), true);
+        BrightnessSlider.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnBrightnessReleased), true);
+        BrightnessSlider.AddHandler(PointerCanceledEvent, new PointerEventHandler(OnBrightnessCanceled), true);
+        BrightnessSlider.AddHandler(KeyDownEvent, new KeyEventHandler(OnBrightnessKeyDown), true);
+        BrightnessSlider.AddHandler(KeyUpEvent, new KeyEventHandler(OnBrightnessKeyUp), true);
+        FrameRateBox.ItemsSource = viewModel.FrameRates.Select(rate => $"每秒 {rate} 次").ToArray();
+        JpegQualityInput.ItemsSource = Enumerable.Range(70, 16).ToArray();
+        DataContext = BrightnessOptions.DataContext = AdvancedOptions.DataContext = viewModel;
         RefreshFrameRate(viewModel);
         RefreshJpegQuality(viewModel);
         RefreshBrightnessHint(viewModel);
-        ApplyOutputButton.Content = viewModel.IsApplying ? "正在应用…" : "应用图像输出";
         if (IsLoaded)
         {
             Subscribe(viewModel);
@@ -44,7 +47,6 @@ public sealed partial class DeviceSettingsPage : Page
         if (viewModel is { } model)
         {
             Subscribe(model);
-            RefreshRotation(model);
             RefreshFrameRate(model);
             RefreshJpegQuality(model);
             RefreshBrightnessHint(model);
@@ -75,86 +77,88 @@ public sealed partial class DeviceSettingsPage : Page
     {
         if (sender is DeviceSettingsPageViewModel model)
         {
-            if (args.PropertyName is null or "" or nameof(DeviceSettingsPageViewModel.Rotation))
-            {
-                RefreshRotation(model);
-            }
             if (args.PropertyName is null or "" or nameof(DeviceSettingsPageViewModel.JpegQuality))
             {
                 RefreshJpegQuality(model);
             }
             if (args.PropertyName is null or "" or nameof(DeviceSettingsPageViewModel.IsConnected))
             {
-                RefreshRotation(model);
                 RefreshFrameRate(model);
                 RefreshJpegQuality(model);
                 RefreshBrightnessHint(model);
             }
-            if (args.PropertyName == nameof(DeviceSettingsPageViewModel.FramesPerSecond)) { RefreshFrameRate(model); }
-            if (args.PropertyName is null or "" or nameof(DeviceSettingsPageViewModel.IsApplying))
+            if (args.PropertyName == nameof(DeviceSettingsPageViewModel.IsApplying) && model.IsApplying)
             {
-                ApplyOutputButton.Content = model.IsApplying ? "正在应用…" : "应用图像输出";
+                AdvancedFlyout.Hide();
             }
+            if (args.PropertyName == nameof(DeviceSettingsPageViewModel.FramesPerSecond)) { RefreshFrameRate(model); }
         }
     }
 
-    private void RefreshRotation(DeviceSettingsPageViewModel model) =>
-        RotationBox.SelectedItem = model.IsConnected ? model.Rotations.FirstOrDefault(option => option.Value == model.Rotation) : null;
+    private async void OnRotateClick(object sender, RoutedEventArgs args)
+    {
+        if (viewModel is { } model && sender is Button button)
+        {
+            await model.RotateAsync(button.Tag as string == "-90" ? -90 : 90);
+        }
+    }
+
+    private void OnCancelAdvanced(object sender, RoutedEventArgs args) => AdvancedFlyout.Hide();
+
+    private void OnAdvancedClosed(object? sender, object args)
+    {
+        viewModel?.DiscardAdvancedEdits();
+    }
+
+    private void OnBrightnessPressed(object sender, PointerRoutedEventArgs args) =>
+        viewModel?.DeviceControls.BeginBrightnessEdit();
+
+    private async void OnBrightnessReleased(object sender, PointerRoutedEventArgs args)
+    {
+        if (viewModel is { } model) { await model.DeviceControls.EndBrightnessEditAsync(true); }
+    }
+
+    private async void OnBrightnessCanceled(object sender, PointerRoutedEventArgs args)
+    {
+        if (viewModel is { } model) { await model.DeviceControls.EndBrightnessEditAsync(false); }
+    }
+
+    private void OnBrightnessKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key is global::Windows.System.VirtualKey.Left or global::Windows.System.VirtualKey.Right
+            or global::Windows.System.VirtualKey.Up or global::Windows.System.VirtualKey.Down
+            or global::Windows.System.VirtualKey.Home or global::Windows.System.VirtualKey.End
+            or global::Windows.System.VirtualKey.PageUp or global::Windows.System.VirtualKey.PageDown)
+        { viewModel?.DeviceControls.BeginBrightnessEdit(); }
+    }
+
+    private async void OnBrightnessKeyUp(object sender, KeyRoutedEventArgs args)
+    {
+        if (viewModel is { } model) { await model.DeviceControls.EndBrightnessEditAsync(true); }
+    }
 
     private void RefreshFrameRate(DeviceSettingsPageViewModel model) =>
-        FrameRateBox.SelectedItem = model.IsConnected ? model.FramesPerSecond : null;
+        FrameRateBox.SelectedIndex = model.IsConnected ? model.FrameRates.ToList().IndexOf(model.FramesPerSecond) : -1;
 
     private void OnFrameRateChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (viewModel is { CanEdit: true } model && FrameRateBox.SelectedItem is int value)
+        if (viewModel is { CanEdit: true } model && FrameRateBox.SelectedIndex >= 0)
         {
-            model.FramesPerSecond = value;
+            model.FramesPerSecond = model.FrameRates[FrameRateBox.SelectedIndex];
         }
     }
 
-    private void OnRotationChanged(object sender, SelectionChangedEventArgs args)
+
+    private void OnJpegQualityChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (viewModel is { CanEdit: true } model && RotationBox.SelectedItem is RotationOption option)
+        if (viewModel is { CanEdit: true } model && JpegQualityInput.SelectedItem is int value)
         {
-            model.Rotation = option.Value;
+            model.JpegQuality = value;
         }
     }
 
-    private void OnJpegQualityChanged(object sender, TextChangedEventArgs args)
-    {
-        if (!synchronizingQuality && viewModel is { CanEdit: true } model)
-        {
-            synchronizingQuality = true;
-            try
-            {
-                model.JpegQuality = int.TryParse(JpegQualityInput.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int value)
-                    ? value
-                    : double.NaN;
-            }
-            finally
-            {
-                synchronizingQuality = false;
-            }
-        }
-    }
-
-    private void RefreshJpegQuality(DeviceSettingsPageViewModel model)
-    {
-        if (synchronizingQuality || double.IsNaN(model.JpegQuality))
-        {
-            return;
-        }
-
-        synchronizingQuality = true;
-        try
-        {
-            JpegQualityInput.Text = model.IsConnected ? model.JpegQuality.ToString(CultureInfo.CurrentCulture) : string.Empty;
-        }
-        finally
-        {
-            synchronizingQuality = false;
-        }
-    }
+    private void RefreshJpegQuality(DeviceSettingsPageViewModel model) =>
+        JpegQualityInput.SelectedItem = model.IsConnected ? (int)model.JpegQuality : null;
 
     private void OnDeviceControlsChanged(object? sender, PropertyChangedEventArgs args)
     {
@@ -179,14 +183,11 @@ public sealed partial class DeviceSettingsPage : Page
             if (BrightnessInput.Text != brightness) { BrightnessInput.Text = brightness; }
         }
         finally { synchronizingBrightness = false; }
-        OfflineReason.Text = model.IsConnected ? string.Empty : "连接设备后可调整图像输出和屏幕亮度。";
-        OfflineReason.Visibility = model.IsConnected ? Visibility.Collapsed : Visibility.Visible;
-        FooterStatus.Visibility = BrightnessSlider.Visibility = model.IsConnected ? Visibility.Visible : Visibility.Collapsed;
-        OfflineBrightnessTrack.Visibility = model.IsConnected ? Visibility.Collapsed : Visibility.Visible;
+        BrightnessSlider.Visibility = model.IsConnected ? Visibility.Visible : Visibility.Collapsed;
         RefreshBrightnessTarget(model);
         BrightnessHint.Text = controls.CanAdjustBrightness
             ? int.TryParse(controls.BrightnessValue, out int value) && value is >= 0 and <= 100
-                ? "拖动滑块即时应用。"
+                ? string.Empty
                 : "精确亮度请输入 0 到 100 的整数。"
             : controls.Snapshot switch
             {
@@ -194,14 +195,22 @@ public sealed partial class DeviceSettingsPage : Page
                 { Mode: not DeviceMode.Theme } => "切换到主题模式后可调整亮度。",
                 { ObservedBrightness: null } => "等待读取设备亮度。",
                 _ when controls.RetryProtocolSaveCommand.CanExecute(null) => "请先完成上次设备设置的本地保存。",
-                _ => "设备操作结束后可调整亮度。"
+                _ when controls.Snapshot.Capabilities is { } caps && !caps.Commands.Contains(DeviceCommand.SetBrightness) => "此设备不支持调节亮度。",
+                _ => string.Empty
             };
-        BrightnessHint.Visibility = model.IsConnected ? Visibility.Visible : Visibility.Collapsed;
+        BrightnessHint.Visibility = model.IsConnected && BrightnessHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void RefreshBrightnessTarget(DeviceSettingsPageViewModel model) =>
-        BrightnessTargetValue.Text = model.IsConnected && model.DeviceControls.Snapshot.ObservedBrightness is not null
-            ? $"{model.DeviceControls.BrightnessTarget:0}%" : "—";
+    private void RefreshBrightnessTarget(DeviceSettingsPageViewModel model)
+    {
+        var controls = model.DeviceControls;
+        int? actual = controls.Snapshot.ObservedBrightness;
+        bool differs = model.IsConnected && actual.HasValue
+            && (Math.Round(controls.BrightnessTarget) != actual
+                || int.TryParse(controls.BrightnessValue, out int target) && target is >= 0 and <= 100 && target != actual);
+        BrightnessDifference.Text = differs ? $"设备当前亮度 {actual}%" : string.Empty;
+        BrightnessDifference.Visibility = differs ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void OnBrightnessInputChanged(object sender, TextChangedEventArgs args)
     {
@@ -211,15 +220,11 @@ public sealed partial class DeviceSettingsPage : Page
         }
     }
 
-    private void OnOutputSizeChanged(object sender, SizeChangedEventArgs args)
+    private async void OnBrightnessInputKey(object sender, KeyRoutedEventArgs args)
     {
-        bool stacked = args.NewSize.Width < 710;
-        OutputSections.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : new GridLength(1.09, GridUnitType.Star);
-        OutputSections.ColumnSpacing = stacked ? 0 : 34;
-        OutputSections.RowSpacing = stacked ? 28 : 0;
-        Grid.SetColumn(BrightnessAndInfo, stacked ? 0 : 1);
-        Grid.SetRow(BrightnessAndInfo, stacked ? 1 : 0);
-        BrightnessAndInfo.BorderThickness = stacked ? new Thickness(0, 1, 0, 0) : new Thickness(1, 0, 0, 0);
-        BrightnessAndInfo.Padding = stacked ? new Thickness(0, 18, 0, 0) : new Thickness(33, 0, 0, 0);
+        if (args.Key != global::Windows.System.VirtualKey.Enter || viewModel is not { } model
+            || !model.DeviceControls.ApplyBrightnessCommand.CanExecute(null)) { return; }
+        args.Handled = true;
+        await model.DeviceControls.ApplyBrightnessCommand.ExecuteAsync(null);
     }
 }

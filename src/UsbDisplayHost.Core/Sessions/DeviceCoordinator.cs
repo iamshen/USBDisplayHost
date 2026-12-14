@@ -260,7 +260,7 @@ public sealed partial class DeviceCoordinator : IAsyncDisposable
     }
 
     public OperationResult<ThemeApplicationBase> CaptureThemeApplicationBase(OperationContext context, DeviceProfile? restore,
-        ThemeContent? theme, DeviceSettings? settings)
+        ThemeContent? theme, DeviceSettings? settings, bool? landscape = null)
     {
         lock (syncRoot)
         {
@@ -282,8 +282,15 @@ public sealed partial class DeviceCoordinator : IAsyncDisposable
             {
                 return new OperationResult<ThemeApplicationBase>.Failure(invalid.Error);
             }
-            themeApplicationBase = new(context, candidateContent,
-                settings ?? active?.Settings ?? restore?.Settings ?? DeviceSettings.Default,
+            var output = settings ?? active?.Settings ?? restore?.Settings ?? DeviceSettings.Default;
+            if (theme is not null && landscape is { } wide)
+            {
+                bool swapped = wide != (capabilities.Width > capabilities.Height);
+                var rotation = (DisplayRotation)((swapped ? 90 : 0) + ((int)output.Rotation >= 180 ? 180 : 0));
+                if (DeviceSettings.Create(rotation, output.FramesPerSecond, output.JpegQuality)
+                    is OperationResult<DeviceSettings>.Success adjusted) { output = adjusted.Value; }
+            }
+            themeApplicationBase = new(context, candidateContent, output,
                 Current.ObservedBrightness ?? restore?.ConfirmedBrightness, Current.Power,
                 capabilities.Width, capabilities.Height, capabilities.MaximumFrameBytes, ++lastPipelineRevision);
             return new OperationResult<ThemeApplicationBase>.Success(themeApplicationBase);

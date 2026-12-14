@@ -88,7 +88,11 @@ public sealed partial class ThemePageViewModel : ObservableObject
     public bool CanEdit => CanOperate();
     public ThemeContent EditorContent => draft.Content;
     public bool HasUnsavedExitEdits => IsDirty && (!string.IsNullOrEmpty(ValidationText) || draft.Content != locallySavedContent);
-    public void MarkLocallySaved(ThemeContent content) => locallySavedContent = content;
+    public void MarkLocallySaved(ThemeContent content)
+    {
+        locallySavedContent = content;
+        OnPropertyChanged(nameof(EditorStatus));
+    }
     public DiagnosticConfigurationSummary CaptureDiagnosticSummary() => new("ThemeEditor",
         draft.Content is ThemeContent.Scene ? "Scene" : SelectedTemplate.ToString(),
         IsDirty, string.IsNullOrEmpty(ValidationText), assetId is not null);
@@ -121,8 +125,40 @@ public sealed partial class ThemePageViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) { Report(exception, "ThemeDraftDefaults"); }
     }
-    public int PreviewWidth => previewOutput.Width;
-    public int PreviewHeight => previewOutput.Height;
+    public Task<PreviewUpdate> RenderThumbnailAsync(ThemeContent content, SceneCanvas canvas, bool example, CancellationToken token) =>
+        preview.RenderThumbnailAsync(content, canvas, example, token);
+
+    public bool IsApplied(ThemeContent content) => coordinator.Current.Streaming != StreamingState.Stopped
+        && coordinator.CurrentActiveProfile is { } active
+        && active.Context.DeviceKey == coordinator.Current.DeviceKey
+        && active.Context.SessionGeneration == coordinator.Current.SessionGeneration
+        && active.Content == content
+        && SceneCanvas.FromPanel(previewOutput.Width, previewOutput.Height, active.Settings.Rotation).Width == PreviewWidth;
+
+    private bool? previewLandscape;
+    private DisplayRotation observedRotation;
+    public bool Landscape => previewLandscape ?? ((previewOutput.Width > previewOutput.Height)
+        ^ (observedRotation is DisplayRotation.Degrees90 or DisplayRotation.Degrees270));
+    public int PreviewWidth => Landscape ? Math.Max(previewOutput.Width, previewOutput.Height) : Math.Min(previewOutput.Width, previewOutput.Height);
+    public int PreviewHeight => Landscape ? Math.Min(previewOutput.Width, previewOutput.Height) : Math.Max(previewOutput.Width, previewOutput.Height);
+
+    public void SelectDirection(bool landscape)
+    {
+        if (Landscape == landscape) { return; }
+        previewLandscape = landscape;
+        RefreshCanvas();
+    }
+
+    private void RefreshCanvas()
+    {
+        PreviewImage = null;
+        SelectedTemplatePreview = null;
+        ImageTemplatePreview = null;
+        imageTemplatePreviewContent = null;
+        PreviewErrorText = string.Empty;
+        preview.SetOutputSize(PreviewWidth, PreviewHeight, previewOutput.MaximumFrameBytes);
+        OnPropertyChanged(nameof(PreviewAspectRatio));
+    }
     public double PreviewAspectRatio => (double)PreviewWidth / PreviewHeight;
     public string ApplyLabel => IsApplying ? "正在应用" : "应用到设备";
     public bool UseDeviceApplication
@@ -137,8 +173,22 @@ public sealed partial class ThemePageViewModel : ObservableObject
                 && owner.DeviceKey == state.DeviceKey && owner.Generation == state.SessionGeneration;
         }
     }
-    private bool CanApply() => CanApplyContent() && UseDeviceApplication && !sessions.IsBusy
+    private bool lastApplyAvailability;
+
+    private bool IsApplyAvailable => CanApplyContent() && UseDeviceApplication && !sessions.IsBusy
         && coordinator.Current.PendingOperationId is null && sessions.PendingSave is null;
+
+    private bool CanApply() => lastApplyAvailability = IsApplyAvailable;
+
+    internal void RefreshApplyAvailability()
+    {
+        // 打开主题可能恰逢状态查询。只在可用性变化时更新，不随每一帧刷新界面。
+        if (lastApplyAvailability == IsApplyAvailable) { return; }
+        lastApplyAvailability = IsApplyAvailable;
+        OnPropertyChanged(nameof(EditorStatus));
+        ApplyCommand.NotifyCanExecuteChanged();
+    }
+
     private bool CanRetryApplicationSave() => CanOperate() && applicationSaveId is { } id
         && sessions.PendingSave is { CanVerifyProfile: true } pending && pending.RetryId == id && !sessions.IsBusy;
     public void RefreshDeviceActions()
@@ -151,17 +201,14 @@ public sealed partial class ThemePageViewModel : ObservableObject
             : state.Connection != ConnectionState.Disconnected && state.DeviceKey is not null && state.DeviceKey == previewDevice
                 ? previewOutput
                 : (Ad102V2SourceProtocol.Width, Ad102V2SourceProtocol.Height, FrameFragmentPlan.MaximumFrameBytes);
-        previewDevice = state.DeviceKey;
-        if (output != previewOutput)
+        var rotation = coordinator.CurrentActiveProfile?.Settings.Rotation ?? DisplayRotation.Degrees0;
+        if (output != previewOutput || previewDevice != state.DeviceKey || rotation != observedRotation)
         {
+            if (previewDevice != state.DeviceKey || rotation != observedRotation) { previewLandscape = null; }
+            previewDevice = state.DeviceKey;
+            observedRotation = rotation;
             previewOutput = output;
-            PreviewImage = null;
-            SelectedTemplatePreview = null;
-            ImageTemplatePreview = null;
-            imageTemplatePreviewContent = null;
-            PreviewErrorText = string.Empty;
-            preview.SetOutputSize(output.Item1, output.Item2, output.Item3);
-            OnPropertyChanged(nameof(PreviewAspectRatio));
+            RefreshCanvas();
         }
         SynchronizeActiveContent();
         OnPropertyChanged(nameof(SessionDeviceText));
@@ -178,7 +225,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
         var state = coordinator.Current;
         if (state.DeviceKey is null) { return; }
         // 应用时固定内容与设备代次，预览编辑不会直接触发发送。
-        var candidate = draft with { DeviceKey = state.DeviceKey };
+        var candidate = draft with { DeviceKey = state.DeviceKey, Landscape = previewLandscape };
         AssetReferenceLease? candidateAsset = null;
         bool submitted = false;
         IsBusy = true; IsApplying = true;
@@ -257,7 +304,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
     }
 
     private static string FormatApplication(ThemeApplicationResult value) => value.ActiveCommitted
-        ? value.SaveState == ThemeSaveState.Saved ? "主题已发送并保存" : "主题已发送，本地保存未完成"
+        ? value.SaveState == ThemeSaveState.Saved ? "已应用" : "已应用，未保存"
         : "应用结果待确认";
 
     partial void OnSelectedTemplateChanged(ThemeKind value)
@@ -348,6 +395,15 @@ public sealed partial class ThemePageViewModel : ObservableObject
         preview.Request(draft);
         RefreshDeviceActions();
         return true;
+    }
+
+    internal CancellationToken LifetimeToken => lifetime.Token;
+
+    internal async Task<VideoImporter?> PickVideoAsync()
+    {
+        var path = await imagePicker.PickVideoAsync(lifetime.Token);
+        if (path is null) { return null; }
+        return await VideoImporter.OpenAsync(path, (IVideoAssetStore)assets, lifetime.Token);
     }
 
     public async Task<ImportedAsset?> PickSceneImageAsync(CancellationToken token)

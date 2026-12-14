@@ -4,65 +4,66 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
             <LinearGradientBrush x:Key="WorkspaceCanvasBrush" StartPoint="0.5,0" EndPoint="0.5,1">
-                <GradientStop Color="#252E49" Offset="0" />
-                <GradientStop Color="#191D30" Offset="1" />
+                <GradientStop Color="#17191D" Offset="0" />
+                <GradientStop Color="#17191D" Offset="1" />
             </LinearGradientBrush>
-            <SolidColorBrush x:Key="WorkspaceNavigationBrush" Color="#303953" />
-            <SolidColorBrush x:Key="WorkspaceInsetBrush" Color="#1D2337" />
-            <SolidColorBrush x:Key="WorkspaceHoverBrush" Color="#343E58" />
-            <SolidColorBrush x:Key="WorkspaceSelectedBrush" Color="#3B4865" />
-            <SolidColorBrush x:Key="WorkspaceModalBrush" Color="#2C354D" />
-            <SolidColorBrush x:Key="WorkspaceTextPrimaryBrush" Color="#F7F8FB" />
-            <SolidColorBrush x:Key="WorkspaceTextSecondaryBrush" Color="#BDC7D8" />
-            <SolidColorBrush x:Key="WorkspaceTextDisabledBrush" Color="#8994AB" />
-            <SolidColorBrush x:Key="WorkspaceDividerBrush" Color="#414C65" />
-            <SolidColorBrush x:Key="WorkspaceBorderStrongBrush" Color="#657897" />
-            <SolidColorBrush x:Key="WorkspaceActionBrush" Color="#FAFAFC" />
-            <SolidColorBrush x:Key="WorkspaceOnActionBrush" Color="#171B2C" />
-            <SolidColorBrush x:Key="WorkspaceLinkBrush" Color="#A6CFFF" />
+            <SolidColorBrush x:Key="WorkspaceNavigationBrush" Color="#30394D" />
+            <SolidColorBrush x:Key="WorkspaceInsetBrush" Color="#21242A" />
+            <SolidColorBrush x:Key="WorkspaceHoverBrush" Color="#30343C" />
+            <SolidColorBrush x:Key="WorkspaceSelectedBrush" Color="#414753" />
+            <SolidColorBrush x:Key="WorkspaceModalBrush" Color="#292D34" />
+            <SolidColorBrush x:Key="WorkspaceTextPrimaryBrush" Color="#F5F6F7" />
+            <SolidColorBrush x:Key="WorkspaceTextSecondaryBrush" Color="#B2B9C2" />
+            <SolidColorBrush x:Key="WorkspaceTextDisabledBrush" Color="#878E98" />
+            <SolidColorBrush x:Key="WorkspaceDividerBrush" Color="#363A42" />
+            <SolidColorBrush x:Key="WorkspaceBorderStrongBrush" Color="#646B76" />
+            <SolidColorBrush x:Key="WorkspaceTabBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="WorkspaceActionBrush" Color="#D3F785" />
+            <SolidColorBrush x:Key="WorkspaceOnActionBrush" Color="#17191D" />
+            <SolidColorBrush x:Key="WorkspaceLinkBrush" Color="#B8D8FF" />
             <SolidColorBrush x:Key="WorkspaceSuccessBrush" Color="#94DFC4" />
             <SolidColorBrush x:Key="WorkspaceWarningBrush" Color="#FFCF8E" />
             <SolidColorBrush x:Key="WorkspaceErrorBrush" Color="#FFAEB6" />
-            <SolidColorBrush x:Key="WorkspaceFocusBrush" Color="#93C6FF" />
+            <SolidColorBrush x:Key="WorkspaceFocusBrush" Color="#D3F785" />
             <SolidColorBrush x:Key="WorkspacePreviewBrush" Color="#121419" />
             <SolidColorBrush x:Key="WorkspacePreviewTextBrush" Color="#F4F6F8" />
-            <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="#F7F8FB" />
-            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#BDC7D8" />
-            <SolidColorBrush x:Key="TextFillColorDisabledBrush" Color="#8994AB" />
-            <SolidColorBrush x:Key="ControlFillColorDefaultBrush" Color="#1D2337" />
-            <SolidColorBrush x:Key="ControlFillColorSecondaryBrush" Color="#343E58" />
-            <SolidColorBrush x:Key="ControlFillColorDisabledBrush" Color="#1D2337" />
-            <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="#414C65" />
-            <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="#657897" />
-            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FAFAFC" />
-            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FAFAFC" />
-            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FAFAFC" />
-            <SolidColorBrush x:Key="AccentFillColorDisabledBrush" Color="#343E58" />
-            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#FAFAFC" />
-            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#BDC7D8" />
-            <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#343E58" />
-            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#171B2C" />
-            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#171B2C" />
-            <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#8994AB" />
-            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#171B2C" />
-            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#171B2C" />
-            <SolidColorBrush x:Key="TextOnAccentFillColorDisabledBrush" Color="#8994AB" />
-            <SolidColorBrush x:Key="ContentDialogBackground" Color="#2C354D" />
-            <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#657897" />
-            <SolidColorBrush x:Key="SolidBackgroundFillColorBaseBrush" Color="#1D2337" />
+            <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="#F5F6F7" />
+            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#B2B9C2" />
+            <SolidColorBrush x:Key="TextFillColorDisabledBrush" Color="#878E98" />
+            <SolidColorBrush x:Key="ControlFillColorDefaultBrush" Color="#21242A" />
+            <SolidColorBrush x:Key="ControlFillColorSecondaryBrush" Color="#30343C" />
+            <SolidColorBrush x:Key="ControlFillColorDisabledBrush" Color="#21242A" />
+            <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="#363A42" />
+            <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="#646B76" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#D3F785" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#D3F785" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#D3F785" />
+            <SolidColorBrush x:Key="AccentFillColorDisabledBrush" Color="#30343C" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#D3F785" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#B2B9C2" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#30343C" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#17191D" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#17191D" />
+            <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#878E98" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#17191D" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#17191D" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorDisabledBrush" Color="#878E98" />
+            <SolidColorBrush x:Key="ContentDialogBackground" Color="#292D34" />
+            <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#646B76" />
+            <SolidColorBrush x:Key="SolidBackgroundFillColorBaseBrush" Color="#21242A" />
             <SolidColorBrush x:Key="SystemFillColorCriticalBrush" Color="#FFAEB6" />
             <SolidColorBrush x:Key="SystemFillColorCautionBrush" Color="#FFCF8E" />
             <SolidColorBrush x:Key="SystemFillColorSuccessBrush" Color="#94DFC4" />
-            <SolidColorBrush x:Key="FocusStrokeColorOuterBrush" Color="#93C6FF" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#F7F8FB" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#F7F8FB" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#F7F8FB" />
-            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#3B4865" />
-            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#3B4865" />
-            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#343E58" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#3B4865" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#3B4865" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#343E58" />
+            <SolidColorBrush x:Key="FocusStrokeColorOuterBrush" Color="#D3F785" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#F5F6F7" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#F5F6F7" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#F5F6F7" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#414753" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#414753" />
+            <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#30343C" />
+            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#414753" />
+            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#414753" />
+            <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#30343C" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="WorkspaceCanvasBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -76,6 +77,7 @@
             <SolidColorBrush x:Key="WorkspaceTextDisabledBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
             <SolidColorBrush x:Key="WorkspaceDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="WorkspaceBorderStrongBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="WorkspaceTabBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="WorkspaceActionBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="WorkspaceOnActionBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
             <SolidColorBrush x:Key="WorkspaceLinkBrush" Color="{ThemeResource SystemColorHotlightColor}" />
@@ -112,45 +114,45 @@
                                 </VisualState>
                                 <VisualState x:Name="SelectedNormal">
                                     <VisualState.Setters>
-                                        <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource WorkspaceActionBrush}" />
+                                        <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource WorkspaceTabBrush}" />
                                         <Setter Target="PART_TextVisual.Foreground" Value="{ThemeResource WorkspaceOnActionBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="SelectedPointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource WorkspaceActionBrush}" />
+                                        <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource WorkspaceTabBrush}" />
                                         <Setter Target="PART_TextVisual.Foreground" Value="{ThemeResource WorkspaceOnActionBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="SelectedPressed">
                                     <VisualState.Setters>
-                                        <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource WorkspaceActionBrush}" />
+                                        <Setter Target="PART_ContainerRoot.Background" Value="{ThemeResource WorkspaceTabBrush}" />
                                         <Setter Target="PART_TextVisual.Foreground" Value="{ThemeResource WorkspaceOnActionBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <TextBlock x:Name="PART_TextVisual" Text="{TemplateBinding Text}" Foreground="{ThemeResource WorkspaceTextSecondaryBrush}"
-                                   FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                   FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
     <Style x:Key="WorkspaceStateHeadingStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontSize" Value="28" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{ThemeResource WorkspaceTextPrimaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style x:Key="WorkspaceSectionHeadingStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontSize" Value="20" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource WorkspaceTextPrimaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style x:Key="WorkspaceSupportingTextStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="Foreground" Value="{ThemeResource WorkspaceTextSecondaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>

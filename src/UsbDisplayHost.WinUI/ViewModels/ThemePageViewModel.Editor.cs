@@ -15,7 +15,7 @@ public sealed partial class ThemePageViewModel
         : coordinator.Current.Power != PowerState.On ? "唤醒设备后可应用"
         : coordinator.Current.Streaming == StreamingState.Paused ? "恢复播放后可应用"
         : !UseDeviceApplication ? "设备暂不可用"
-        : IsDirty ? "有未应用的更改" : "与当前主题一致";
+        : HasUnsavedExitEdits ? "未保存" : string.Empty;
 
     private void SynchronizeActiveContent()
     {

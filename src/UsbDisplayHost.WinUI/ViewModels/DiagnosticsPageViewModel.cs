@@ -8,21 +8,30 @@ using UsbDisplayHost.Core.Transport;
 
 namespace UsbDisplayHost.WinUI.ViewModels;
 
-public sealed record DiagnosticRow(long Sequence, string Timestamp, string Severity, string Stage, string Code, string ErrorId);
+public sealed record DiagnosticRow(long Sequence, string Timestamp, string Severity, string Stage, string Code, string ErrorId,
+    string Device = "—", string Operation = "—")
+{
+    public string Summary => $"{Timestamp} · {Severity} · {Stage} / {Code} · 设备 {Device} · 操作 {Operation} · 错误编号 {ErrorId}";
+    public string Action => Code switch
+    {
+        "UsbInterfaceInUse" => "请先在占用接口的应用中断开显示屏，然后返回屏幕页重试。",
+        "DeviceInterfaceRemoved" or "DeviceRemovalUnconfirmed" => "请检查连接线与供电，确认原显示屏已接入。",
+        _ when Severity == "错误" => "请核对屏幕页的当前状态，必要时导出诊断包并提供错误编号。",
+        _ => ""
+    };
+}
 
 public partial class DiagnosticsPageViewModel(IDiagnosticService diagnostics, IDiagnosticExporter exporter,
     IDiagnosticFolderOpener folderOpener, IExportDestinationPicker destinationPicker,
     Func<DiagnosticConfigurationSummary> captureConfiguration, DeviceSessionLifetime sessions) : ObservableObject
 {
     [ObservableProperty] private string connectionSummary = "未连接";
-    [ObservableProperty] private string completedFramesText = "—";
     [ObservableProperty] private string logStateText = "正在读取";
     [ObservableProperty] private string storageText = "尚未取得日志状态";
-    [ObservableProperty] private string hostTransferText = "未提供（尚无已接管会话）";
+    [ObservableProperty] private string hostTransferText = "暂无发送记录";
     [ObservableProperty] private string transferErrorText = string.Empty;
     [ObservableProperty] private string activeProductionText = "未提供";
     public string DeviceFeedbackText => "呈现帧数、呈现帧率及设备错误计数：未提供";
-    [ObservableProperty] private string eventCountText = "最近事件：0 / 500";
     [ObservableProperty] private string actionText = "";
     [ObservableProperty] private double exportProgress;
     [ObservableProperty]
@@ -166,17 +175,16 @@ public partial class DiagnosticsPageViewModel(IDiagnosticService diagnostics, ID
         if (transfer is null)
         {
             ConnectionSummary = "未连接";
-            CompletedFramesText = "—";
-            HostTransferText = "未提供（尚无已接管会话）";
+            HostTransferText = "暂无发送记录";
             TransferErrorText = string.Empty;
             ActiveProductionText = string.Empty;
         }
         else
         {
-            string lifecycle = transfer.NativeClosed ? "原生会话已关闭" : transfer.Stage switch
+            string lifecycle = transfer.NativeClosed ? "已断开" : transfer.Stage switch
             {
-                SessionLifecycleStage.Active => "会话已接管", SessionLifecycleStage.Closing => "正在关闭",
-                SessionLifecycleStage.Unknown => "关闭未确认", _ => "会话资源仍被保留"
+                SessionLifecycleStage.Active => "已连接", SessionLifecycleStage.Closing => "正在关闭",
+                SessionLifecycleStage.Unknown => "关闭未确认", _ => "正在处理"
             };
             string channel = transfer.Transfer.State switch
             {
@@ -187,15 +195,14 @@ public partial class DiagnosticsPageViewModel(IDiagnosticService diagnostics, ID
             else if (transfer.Stage is SessionLifecycleStage.Closing or SessionLifecycleStage.Unknown)
             { channel = "关闭中或关闭未确认，不受理发送"; }
             ConnectionSummary = transfer.NativeClosed ? "已关闭" : transfer.Stage == SessionLifecycleStage.Active ? channel : lifecycle;
-            CompletedFramesText = transfer.Transfer.UsbCompletedFrames.ToString("N0");
-            HostTransferText = $"设备 {transfer.DeviceKey.Value}，会话 {transfer.Generation} · {lifecycle}\n"
-                + $"USB 完整发送帧数：{transfer.Transfer.UsbCompletedFrames:N0}；完整分片确认字节：{transfer.Transfer.ConfirmedPacketBytes:N0} B；帧通道：{channel}";
+            HostTransferText = $"会话 {transfer.Generation} · {lifecycle}\n"
+                + $"USB 已发送帧数：{transfer.Transfer.UsbCompletedFrames:N0}；完整分片确认字节：{transfer.Transfer.ConfirmedPacketBytes:N0} B；帧通道：{channel}";
             string producing = transfer.Producer.IsStopping ? "已停止"
                 : transfer.Producer.RequiresReceiptRecovery ? "发送回执待核实"
-                : transfer.Producer.Error is not null ? "活动刷新故障" : "产帧循环已创建";
+                : transfer.Producer.Error is not null ? "活动刷新故障" : "运行中";
             string duration = transfer.FrameRate.LastFrameDuration is { } elapsed
                 ? $"{elapsed.TotalMilliseconds:F1} ms" : "未提供";
-            ActiveProductionText = $"活动刷新：{producing}；已渲染 {transfer.Producer.RenderedFrames:N0} 帧（不含应用首帧）；待结算回执 {transfer.Producer.PendingReceipts}\n"
+            ActiveProductionText = $"画面更新：{producing}；已渲染 {transfer.Producer.RenderedFrames:N0} 帧（不含应用首帧）；待结算回执 {transfer.Producer.PendingReceipts}\n"
                 + $"帧率上限（用户／当前）：{transfer.FrameRate.UserFramesPerSecond} / {transfer.FrameRate.EffectiveFramesPerSecond} fps；末次完整帧发送耗时：{duration}"
                 + (transfer.FrameRate.RequiresRecovery ? "；发送节奏需要恢复" : string.Empty);
             TransferErrorText = string.Join(Environment.NewLine, new[]
@@ -211,9 +218,10 @@ public partial class DiagnosticsPageViewModel(IDiagnosticService diagnostics, ID
             if (item.Sequence <= latest) { continue; }
             Events.Add(new DiagnosticRow(item.Sequence, item.Timestamp.ToLocalTime().ToString("HH:mm:ss"),
                 item.Severity switch { DiagnosticSeverity.Error => "错误", DiagnosticSeverity.Warning => "警告", _ => "信息" },
-                item.Stage, item.Code, item.ErrorId ?? "—"));
+                item.Stage, item.Code, item.ErrorId ?? "—",
+                item.Context?.AnonymousDeviceKey is { Length: 64 } hash && hash.All(char.IsAsciiHexDigit) ? hash[..12] : "—",
+                item.Context?.OperationId?.ToString("N") ?? "—"));
         }
-        EventCountText = $"最近事件：{Events.Count} / {DiagnosticJournal.Capacity}";
         var status = diagnostics.GetStorageStatus();
         string state = status.IsStopped ? "已停止" : status.IsStorageAvailable ? "可写入" : "存储不可用";
         LogStateText = status.IsStopped ? "已停止" : status.IsStorageAvailable ? "正常" : "不可用";

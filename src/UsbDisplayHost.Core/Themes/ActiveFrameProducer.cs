@@ -70,6 +70,8 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
             {
                 await CollectReceiptsAsync(false).ConfigureAwait(false);
                 var active = coordinator.CurrentActiveProfile;
+                var interval = TimeSpan.FromSeconds(active?.Content.HasMotion == true ? 1d / active.Settings.FramesPerSecond : 1);
+                if (timer.Period != interval) { timer.Period = interval; }
                 if (active is null || active.Context.DeviceKey != deviceKey || active.Context.SessionGeneration != generation
                     || !active.Content.IsDynamic) { continue; }
                 if (!scheduler.CanAcceptFrames) { continue; }

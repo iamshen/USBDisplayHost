@@ -8,7 +8,10 @@ namespace UsbDisplayHost.Core.Themes;
 public sealed record RenderRequest(
     ThemeContent Content, DeviceSettings Settings, int Width, int Height, int MaximumFrameBytes,
     FrameContext Context, long FrameNumber, FramePurpose Purpose,
-    DateTimeOffset LocalTime, ImmutableArray<MetricSnapshot> Metrics);
+    DateTimeOffset LocalTime, ImmutableArray<MetricSnapshot> Metrics)
+{
+    public bool IsLibraryExample { get; init; }
+}
 
 public interface IFrameRenderer : IAsyncDisposable
 {

@@ -339,7 +339,10 @@ public sealed class DeviceSessionLifetime(DeviceCoordinator coordinator, IErrorR
         }
     }
 
-    public Task<OperationResult<DeviceSnapshot>> SetStreamingAsync(DeviceKey key, long generation, bool resume, CancellationToken token)
+    public Task<OperationResult<DeviceSnapshot>> SetStreamingAsync(DeviceKey key, long generation, bool resume, CancellationToken token) =>
+        SetStreamingAsync(key, generation, resume ? DeviceAction.Resume : DeviceAction.Pause, token);
+
+    public Task<OperationResult<DeviceSnapshot>> SetStreamingAsync(DeviceKey key, long generation, DeviceAction action, CancellationToken token)
     {
         lock (syncRoot)
         {
@@ -349,7 +352,7 @@ public sealed class DeviceSessionLifetime(DeviceCoordinator coordinator, IErrorR
                 return Task.FromResult<OperationResult<DeviceSnapshot>>(new OperationResult<DeviceSnapshot>.Failure(
                     AppError.Create("StreamingOwnerUnavailable", "原设备会话已变化或正在操作，未受理推流变更", "请等待当前操作结束并读取设备状态")));
             }
-            return ObserveStreamingAsync(owner, owner.SetStreamingAsync(resume, token));
+            return ObserveStreamingAsync(owner, owner.SetStreamingAsync(action, token));
         }
     }
 

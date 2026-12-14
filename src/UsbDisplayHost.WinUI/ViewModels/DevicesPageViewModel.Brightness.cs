@@ -10,7 +10,7 @@ public sealed partial class DevicesPageViewModel
 {
     private Task? brightnessSending;
     private int? pendingBrightness;
-    private bool brightnessRunning, restoringBrightness;
+    private bool brightnessRunning, editingBrightness;
     private DeviceKey? brightnessDevice;
     private long brightnessGeneration;
     // 离线初始目标与精确输入一致，不代表设备亮度读回。
@@ -19,14 +19,28 @@ public sealed partial class DevicesPageViewModel
     public bool CanAdjustBrightness => !stopping && protocol is { HasPendingSave: false }
         && !IsSelecting && !IsDisconnecting && !IsRetryingPendingSave && !IsChangingStreaming
         && coordinator.Current is { Connection: ConnectionState.Ready, Mode: DeviceMode.Theme, ObservedBrightness: not null }
+        && coordinator.Current.Capabilities is { IsProtocolMatched: true } caps && caps.Commands.Contains(DeviceCommand.SetBrightness)
         && (brightnessRunning ? coordinator.Current.DeviceKey == brightnessDevice
             && coordinator.Current.SessionGeneration == brightnessGeneration
             : !IsProtocolBusy && !queryingStatus && !sessions.IsBusy && coordinator.Current.PendingOperationId is null);
 
-    partial void OnBrightnessTargetChanged(double value)
+    public void BeginBrightnessEdit()
     {
-        if (!restoringBrightness && CanAdjustBrightness && double.IsFinite(value) && value is >= 0 and <= 100)
-        { QueueBrightness((int)Math.Round(value, MidpointRounding.AwayFromZero)); }
+        if (!CanAdjustBrightness || editingBrightness) { return; }
+        editingBrightness = true;
+        brightnessDevice = coordinator.Current.DeviceKey;
+        brightnessGeneration = coordinator.Current.SessionGeneration;
+    }
+
+    public Task EndBrightnessEditAsync(bool commit)
+    {
+        if (!editingBrightness) { return Task.CompletedTask; }
+        editingBrightness = false;
+        if (commit && CanAdjustBrightness && brightnessDevice == coordinator.Current.DeviceKey
+            && brightnessGeneration == coordinator.Current.SessionGeneration && BrightnessTarget is >= 0 and <= 100)
+        { return QueueBrightness((int)Math.Round(BrightnessTarget)); }
+        RefreshBrightness();
+        return Task.CompletedTask;
     }
 
     [RelayCommand(CanExecute = nameof(CanAdjustBrightness))]
@@ -38,7 +52,7 @@ public sealed partial class DevicesPageViewModel
 
     private Task QueueBrightness(int value)
     {
-        if (!CanAdjustBrightness) { return Task.CompletedTask; }
+        if (!CanAdjustBrightness || !brightnessRunning && value == coordinator.Current.ObservedBrightness) { return Task.CompletedTask; }
         pendingBrightness = value;
         if (brightnessRunning) { return brightnessSending ?? Task.CompletedTask; }
         var current = coordinator.Current;
@@ -70,7 +84,7 @@ public sealed partial class DevicesPageViewModel
                     if (result is not OperationResult<Unit>.Success) { return result; }
                 }
                 return new OperationResult<Unit>.Success(new());
-            }, "亮度已确认并保存");
+            }, "已应用");
         }
         finally
         {
@@ -82,14 +96,12 @@ public sealed partial class DevicesPageViewModel
 
     private void RestoreBrightnessTarget(int value)
     {
-        restoringBrightness = true;
-        try { BrightnessTarget = value; }
-        finally { restoringBrightness = false; }
+        BrightnessTarget = value;
     }
 
     private void RefreshBrightness()
     {
-        if (!brightnessRunning && coordinator.Current.ObservedBrightness is { } actual)
+        if (!brightnessRunning && !editingBrightness && coordinator.Current.ObservedBrightness is { } actual)
         { RestoreBrightnessTarget(actual); }
         OnPropertyChanged(nameof(CanAdjustBrightness));
         SetDefaultBrightnessCommand.NotifyCanExecuteChanged();

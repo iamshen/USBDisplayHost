@@ -215,7 +215,7 @@ public sealed partial class FileProfileStore : IProfileStore, IApplicationSettin
             var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             try
             {
-                if (stream.Length is <= 0 or > 20 * 1024 * 1024)
+                if (stream.Length <= 0 || stream.Length > (content.HasVideo ? VideoLoop.MaximumBytes : ImageInputInspector.MaximumFileBytes))
                 {
                     stream.Dispose();
                     return InvalidSaveAsset();

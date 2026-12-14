@@ -16,7 +16,6 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
     private bool restoring;
     private bool stopping;
     private bool canSave;
-    private bool hasSavedFile;
     private bool unsupportedVersion;
     public AppUpdateViewModel? Updates { get; set; }
     public bool HasUnconfirmedSave => service.PendingSave is not null;
@@ -26,7 +25,7 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
     public ApplicationSettings SavedSettings => service.Current;
     public bool IsDirty => HasUnconfirmedSave || Capture() != saved;
     public bool LastSaveSucceeded { get; private set; }
-    public bool CanEdit => IsReady && !unsupportedVersion && !stopping;
+    public bool CanEdit => IsReady && !unsupportedVersion && !stopping && !IsBusy && canSave && !HasUnconfirmedSave;
     public bool CanRevokeStartupMode => CanEdit && (SwitchToThemeOnStartup || saved.SwitchToThemeOnStartup || service.CanEnableAutomaticMode);
     public bool CanRevokeExitMode => CanEdit && (SwitchToSecondaryOnExit || saved.SwitchToSecondaryOnExit || service.CanEnableAutomaticMode);
     public void RefreshModeAvailability()
@@ -69,7 +68,7 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(ReloadCommand), nameof(DiscardEditsCommand))] private bool isBusy;
     [ObservableProperty] private string statusText = "正在读取应用设置";
     [ObservableProperty] private string errorText = "";
-    [ObservableProperty] private string startupStateText = "自启注册：正在读取";
+    [ObservableProperty] private string startupStateText = "";
 
     partial void OnStartWithWindowsChanged(bool value) => Edited();
     partial void OnSwitchToThemeOnStartupChanged(bool value) => Edited();
@@ -82,8 +81,15 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
         if (restoring) { return; }
         RefreshModeAvailability();
         OnPropertyChanged(nameof(IsDirty));
-        StatusText = HasUnconfirmedSave ? "保存结果待确认，编辑已保留" : IsDirty ? "未保存更改" : hasSavedFile ? "已保存" : "默认设置（尚未保存）";
+        StatusText = HasUnconfirmedSave ? "保存结果待确认，编辑已保留" : IsDirty ? "未保存更改" : string.Empty;
         SaveCommand.NotifyCanExecuteChanged();
+        if (IsDirty && CanEdit && SaveCommand.CanExecute(null)) { _ = SaveCommand.ExecuteAsync(null); }
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanEdit));
+        RefreshModeAvailability();
     }
 
     public Task InitializeAsync() => initialization ??= LoadCoreAsync();
@@ -105,7 +111,8 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
             var result = await service.VerifyPendingAsync(id, lifetime.Token);
             if (result is OperationResult<ApplicationSettings>.Success confirmed)
             {
-                saved = ToEdit(confirmed.Value); hasSavedFile = true; LastSaveSucceeded = true; canSave = !unsupportedVersion;
+                saved = ToEdit(confirmed.Value); LastSaveSucceeded = true; canSave = !unsupportedVersion;
+                Restore(saved);
                 ErrorText = ""; Edited();
             }
             else
@@ -133,7 +140,7 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
             var result = await service.DiscardPendingAsync(expectedId, lifetime.Token);
             if (result is not OperationResult<Unit>.Success) { return false; }
             canSave = false;
-            StatusText = "已放弃待确认记录，文件与自启未回滚；请重新读取";
+            StatusText = "请重新读取设置，确认文件和开机启动状态。";
             return true;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) { Report(exception, "ApplicationSettingsDiscard"); return false; }
@@ -159,7 +166,6 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
             {
                 unsupportedVersion = success.Value.Recovery == ProfileRecovery.UnsupportedVersion;
                 canSave = !unsupportedVersion;
-                hasSavedFile = success.Value.Recovery is ProfileRecovery.Primary or ProfileRecovery.Backup;
                 saved = ToEdit(success.Value.Settings);
                 if (!preserveEdit) { Restore(saved); }
                 ErrorText = success.Value.Error is null ? "" : Format(success.Value.Error);
@@ -206,7 +212,6 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
                 case OperationResult<ApplicationSettings>.Success success:
                     LastSaveSucceeded = true;
                     saved = ToEdit(success.Value);
-                    hasSavedFile = true;
                     OnPropertyChanged(nameof(CanRevokeStartupMode));
                     OnPropertyChanged(nameof(CanRevokeExitMode));
                     ErrorText = "";
@@ -228,7 +233,17 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
             await RefreshStartupAsync();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) { canSave = false; Report(exception, "ApplicationSettingsSave"); }
-        finally { IsBusy = false; RefreshPending(); }
+        finally
+        {
+            if (!LastSaveSucceeded && !HasUnconfirmedSave)
+            {
+                Restore(saved);
+                OnPropertyChanged(nameof(IsDirty));
+                StatusText = "偏好未保存，已恢复原值";
+            }
+            IsBusy = false;
+            RefreshPending();
+        }
     }
 
     private async Task RefreshStartupAsync()
@@ -236,13 +251,14 @@ public partial class ApplicationSettingsPageViewModel(ApplicationSettingsService
         var state = await service.QueryStartupAsync(lifetime.Token);
         StartupStateText = state switch
         {
-            OperationResult<StartupRegistrationState>.Success { Value.IsManaged: false } => "自启注册：同名启动项与当前应用不匹配",
+            OperationResult<StartupRegistrationState>.Success { Value.IsManaged: false } => "已有同名启动项指向其他程序",
             OperationResult<StartupRegistrationState>.Success success =>
-                $"自启注册：{(success.Value.IsEnabled ? "已启用" : "未启用")}{(success.Value.IsEnabled == service.Current.StartWithWindows ? "" : "（与已保存设置不一致）")}",
+                success.Value.IsEnabled == service.Current.StartWithWindows ? string.Empty
+                    : success.Value.IsEnabled ? "Windows 仍已开启自启，请检查启动项。" : "Windows 未开启自启，请检查启动项。",
             OperationResult<StartupRegistrationState>.Failure { Error.Code: "UiOnlyStartupDisabled" } => "无设备模式跳过 Windows 自启",
-            OperationResult<StartupRegistrationState>.Failure failure => $"自启注册：读取未完成。错误编号：{failure.Error.ErrorId}",
-            OperationResult<StartupRegistrationState>.Unknown unknown => $"自启注册：待确认。错误编号：{unknown.Error.ErrorId}",
-            _ => "自启注册：读取已取消"
+            OperationResult<StartupRegistrationState>.Failure failure => $"开机启动状态读取未完成。错误编号：{failure.Error.ErrorId}",
+            OperationResult<StartupRegistrationState>.Unknown unknown => $"开机启动状态待确认。错误编号：{unknown.Error.ErrorId}",
+            _ => "开机启动状态读取已取消"
         };
     }
 

@@ -36,6 +36,9 @@ internal static class AssetReferenceScanner
                     return Blocked("AssetInventoryUnexpectedEntry", "配置目录存在未核实的目录或重解析项");
                 }
                 string primary = entry.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) ? entry[..^4] : entry;
+                bool studio = primary.EndsWith(".studio.json", StringComparison.OrdinalIgnoreCase)
+                    && directory != paths.DeviceSettingsDrafts;
+                if (studio) { primary = primary[..^".studio.json".Length] + ".json"; }
                 if (!primary.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                 {
                     return Blocked("AssetInventoryUnknownFile", "配置目录存在临时、损坏副本或未知文件，未判断素材可清理");
@@ -44,7 +47,7 @@ internal static class AssetReferenceScanner
                     4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 if (stream.Length is <= 0 or > MaximumFileBytes) { return Blocked("AssetInventoryFileSize", "配置文件大小超出可核实范围"); }
                 var envelope = await JsonSerializer.DeserializeAsync<VersionedDocument>(stream, AtomicJsonStorage.Options, token).ConfigureAwait(false);
-                if (envelope is null || envelope.SchemaVersion is not (1 or 2) || envelope.Data.ValueKind != JsonValueKind.Object)
+                if (envelope is null || (studio ? envelope.SchemaVersion != 3 : envelope.SchemaVersion is not (1 or 2)) || envelope.Data.ValueKind != JsonValueKind.Object)
                 {
                     return Blocked("AssetInventoryUnknownVersion", "配置格式或版本未核实，不能判断素材可清理");
                 }

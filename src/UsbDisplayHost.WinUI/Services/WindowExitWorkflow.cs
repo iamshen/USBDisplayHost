@@ -146,7 +146,7 @@ internal sealed class WindowExitWorkflow(ThemeWorkspaceLifetime workspace, IErro
             {
                 if (updates.Snapshot.State != AppUpdateState.ReadyToInstall) { return; }
                 if (await ShowDialogAsync(window,
-                    $"是否重启并安装 {updates.Snapshot.TargetVersion}？将先处理未保存内容并关闭设备会话，更新后保留设备当前模式。",
+                    $"是否重启并安装 {updates.Snapshot.TargetVersion}？将先处理未保存的更改并断开连接，设备模式保持不变。",
                     WindowExitPrompt.Install) != WindowExitChoice.Confirm) { return; }
             }
             await workspace.Settings.InitializeAsync();
@@ -258,7 +258,7 @@ internal sealed class WindowExitWorkflow(ThemeWorkspaceLifetime workspace, IErro
                 {
                     OperationResult<Unit>.Failure failure => failure.Error,
                     OperationResult<Unit>.Unknown unknown => unknown.Error,
-                    _ => AppError.Create("ExitSessionCloseUnconfirmed", "设备会话关闭未确认", "请检查诊断并保留窗口")
+                    _ => AppError.Create("ExitSessionCloseUnconfirmed", "无法确认设备是否已断开", "请检查诊断并保留窗口")
                 };
                 window.SetEnabled(true);
                 await ShowDialogAsync(window, $"{error.Reason}。{error.Action}。错误编号：{error.ErrorId}");
@@ -273,7 +273,7 @@ internal sealed class WindowExitWorkflow(ThemeWorkspaceLifetime workspace, IErro
                 {
                     workspace.ResumeAfterUpdateLaunchFailure();
                     string reason = handoff is OperationResult<Unit>.Failure failure
-                        ? $"{failure.Error.Reason}。错误编号：{failure.Error.ErrorId}" : "安装交接已取消";
+                        ? $"{failure.Error.Reason}。错误编号：{failure.Error.ErrorId}" : "已取消安装";
                     await ShowDialogAsync(window, reason + "。当前程序已保留，可重新检测并连接设备。");
                     return;
                 }

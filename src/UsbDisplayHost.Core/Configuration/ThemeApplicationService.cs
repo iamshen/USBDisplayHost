@@ -88,7 +88,7 @@ public sealed class ThemeApplicationService(DeviceKey deviceKey, DeviceCoordinat
             {
                 return Failed<ThemeApplicationResult>("UnsupportedRestoreVersion", "恢复配置来自更高版本，未开始应用");
             }
-            var captured = coordinator.CaptureThemeApplicationBase(context, restored.Value.Profile, frozenDraft?.Content, settingsCandidate);
+            var captured = coordinator.CaptureThemeApplicationBase(context, restored.Value.Profile, frozenDraft?.Content, settingsCandidate, frozenDraft?.Landscape);
             if (captured is OperationResult<ThemeApplicationBase>.Failure rejected) { return new OperationResult<ThemeApplicationResult>.Failure(rejected.Error); }
             var basis = ((OperationResult<ThemeApplicationBase>.Success)captured).Value;
             var candidate = new ActiveProfile(context, basis.Content, basis.Settings, basis.PipelineRevision);

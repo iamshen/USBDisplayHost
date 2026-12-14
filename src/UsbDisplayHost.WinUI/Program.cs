@@ -21,6 +21,11 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--display-mcp"])
+        {
+            try { return Windows.Components.DisplayMcp.RunAsync().GetAwaiter().GetResult(); }
+            catch (IOException) { return 1; }
+        }
         bool uiOnly = args.Contains("--ui-only", StringComparer.Ordinal);
         DiagnosticLog? diagnostics = null;
         try

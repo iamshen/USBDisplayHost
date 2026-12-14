@@ -22,7 +22,7 @@ public sealed partial class DevicesPageViewModel
             await RunProtocolAsync(async () =>
             {
                 var started = await beginDiscovery(ProtocolToken);
-                if (started is not OperationResult<Unit>.Success || !switchAtStartup) { return started; }
+                if (started is not OperationResult<Unit>.Success) { return started; }
                 var catalog = discovery;
                 if (catalog is null) { return new OperationResult<Unit>.Cancelled(); }
                 long began = TimeProvider.System.GetTimestamp();
@@ -34,14 +34,13 @@ public sealed partial class DevicesPageViewModel
                 }
                 var inventory = catalog.Current;
                 if (!inventory.CanSelect || inventory.Interfaces.IsEmpty)
-                { return StartupFailure("StartupDeviceUnavailable", "启动时未发现可连接设备"); }
-                var keys = inventory.Interfaces.Select(identity => DeviceKey.FromSerialNumber(identity.VendorId, identity.SerialNumber)).ToArray();
-                if (keys.Any(result => result is not OperationResult<DeviceKey>.Success))
-                { return StartupFailure("StartupIdentityInvalid", "启动设备身份不完整，请手动检测并选择"); }
-                var unique = keys.Cast<OperationResult<DeviceKey>.Success>().Select(result => result.Value).Distinct().ToArray();
-                if (unique.Length != 1)
-                { return StartupFailure("StartupSelectionRequired", "检测到多台设备，请手动选择，不自动切换"); }
-                var selected = catalog.Select(inventory.Version, unique[0]);
+                { return started; }
+                ApplyDiscovery(inventory);
+                var unique = DiscoveredDevices.Where(item => item.IsSelectable).Take(2).ToArray();
+                if (unique.Length != 1) { return started; }
+                connectionTarget = unique[0].Key;
+                automaticAttempted = true;
+                var selected = catalog.Select(inventory.Version, unique[0].Key);
                 if (selected is not OperationResult<DeviceSelectionAdmission>.Success admission)
                 { return StartupFailure("StartupSelectionAmbiguous", "设备接口存在歧义，请手动检测并选择"); }
                 var accepted = await coordinator.SelectAsync(admission.Value, ProtocolToken);
@@ -49,7 +48,7 @@ public sealed partial class DevicesPageViewModel
                 var connected = await protocol.ConnectAsync(admission.Value, ProtocolToken);
                 if (connected is not OperationResult<Unit>.Success) { return connected; }
                 var before = coordinator.Current;
-                if (before.Mode == DeviceMode.Theme) { return connected; }
+                if (!switchAtStartup || before.Mode == DeviceMode.Theme) { return connected; }
                 // 启动策略只执行一次；拔插与唤醒恢复不走此入口，也不自动点亮 Off 设备。
                 if (before.Power != PowerState.On || before.Capabilities is not { IsProtocolMatched: true } caps
                     || !caps.Commands.Contains(DeviceCommand.SwitchMode))
@@ -60,7 +59,7 @@ public sealed partial class DevicesPageViewModel
                 if (before.DeviceKey != coordinator.Current.DeviceKey || before.SessionGeneration != coordinator.Current.SessionGeneration)
                 { return StartupFailure("StartupSessionExpired", "提示期间设备会话已变化，未执行自动切换"); }
                 return await protocol.SwitchModeAsync(DeviceMode.Theme, ProtocolToken);
-            }, switchAtStartup ? "启动设备处理已完成" : "设备检测已启动");
+            }, string.Empty);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception exception) when (exception is not OutOfMemoryException)

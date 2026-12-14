@@ -123,7 +123,8 @@ public sealed partial class DeviceProtocolService(DeviceCoordinator coordinator,
             var control = sessions.AttachControl(controller.Value);
             if (control is not OperationResult<Unit>.Success) { return control; }
             pendingHid = null; pendingController = null;
-            if (theme && intent == PowerState.On)
+            // 普通发现只恢复已确认的原设备配置。首次建连不能用内置主题覆盖屏幕。
+            if (theme && intent == PowerState.On && (restore.Profile is not null || modePowerIntent is not null))
             {
                 var applied = await sessions.ApplyThemeAsync(selected.DeviceKey, selected.SessionGeneration,
                     new(selected.DeviceKey, 0, restore.Profile?.Content ?? ThemeContent.Default), metrics.GetSnapshot(), token);
@@ -268,7 +269,7 @@ public sealed partial class DeviceProtocolService(DeviceCoordinator coordinator,
     private static bool IsHidInterface(DeviceIdentity identity) => identity.InterfacePath.EndsWith(
         $"#{{{Ad102V2DiscoveryConfiguration.HidInterfaceClass:D}}}", StringComparison.OrdinalIgnoreCase);
 
-    private static AppError? GetConnectionInterfaceError(DeviceSelection selection)
+    internal static AppError? GetConnectionInterfaceError(DeviceSelection selection)
     {
         var controls = selection.Interfaces.Where(IsHidInterface).ToArray();
         if (controls.Length != 1)

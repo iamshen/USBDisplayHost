@@ -10,8 +10,6 @@ using UsbDisplayHost.WinUI.Services;
 
 namespace UsbDisplayHost.WinUI.ViewModels;
 
-public sealed record RotationOption(string Label, DisplayRotation Value);
-
 public partial class DeviceSettingsPageViewModel(IErrorReporter reporter,
     DeviceCoordinator coordinator, DeviceSessionLifetime sessions, MetricSamplingService metrics,
     DevicesPageViewModel deviceControls) : ObservableObject
@@ -24,8 +22,6 @@ public partial class DeviceSettingsPageViewModel(IErrorReporter reporter,
     private ThemeApplicationResult? lastApplication;
 
     public DevicesPageViewModel DeviceControls { get; } = deviceControls;
-    public IReadOnlyList<RotationOption> Rotations { get; } = [new("0°", DisplayRotation.Degrees0),
-        new("90°", DisplayRotation.Degrees90), new("180°", DisplayRotation.Degrees180), new("270°", DisplayRotation.Degrees270)];
     public IReadOnlyList<int> FrameRates { get; } = [1, 2, 3, 4, 5];
 
     [ObservableProperty] private DisplayRotation rotation;
@@ -43,6 +39,7 @@ public partial class DeviceSettingsPageViewModel(IErrorReporter reporter,
     public bool IsDirty => Rotation != appliedSettings.Rotation || FramesPerSecond != appliedSettings.FramesPerSecond
         || JpegQuality != appliedSettings.JpegQuality;
     public bool CanEdit => IsReady && UseDeviceApplication && !IsBusy && !stopping;
+    public bool CanRotate => CanEdit && !IsDirty && !HasApplicationSave;
     public bool IsConnected => coordinator.Current.Connection == ConnectionState.Ready;
     public string DeviceText => coordinator.Current.DeviceKey is { } key ? $"设备 {key.Value}" : "未连接设备";
     public string AvailabilityText => coordinator.Current.Connection != ConnectionState.Ready ? "连接设备后可调整设置"
@@ -51,7 +48,7 @@ public partial class DeviceSettingsPageViewModel(IErrorReporter reporter,
         : coordinator.Current.Streaming == StreamingState.Paused ? "恢复播放后可调整设置"
         : !UseDeviceApplication ? "设备暂不可用，请查看设备页" : string.Empty;
     public string StatusText => !string.IsNullOrEmpty(AvailabilityText) ? AvailabilityText
-        : IsBusy ? "正在处理设置…" : IsDirty ? "有未应用的更改" : "设置与当前会话一致";
+        : IsBusy ? "正在处理设置…" : string.Empty;
     public bool UseDeviceApplication
     {
         get
@@ -116,7 +113,16 @@ public partial class DeviceSettingsPageViewModel(IErrorReporter reporter,
         ? DeviceSettings.Create(Rotation, FramesPerSecond, (int)JpegQuality)
         : new OperationResult<DeviceSettings>.Failure(AppError.Create("InvalidSettingsQuality", "画质必须为 70～85 的整数", "请检查画质输入"));
 
-    private bool CanApply() => CanEdit && !sessions.IsBusy && string.IsNullOrEmpty(ValidationText)
+    internal async Task RotateAsync(int degrees)
+    {
+        if (!CanRotate || !CanSubmit()) { return; }
+        Rotation = (DisplayRotation)(((int)Rotation + degrees + 360) % 360);
+        await ApplyCommand.ExecuteAsync(null);
+        await DeviceControls.RefreshHostPreviewAsync();
+    }
+
+    private bool CanApply() => IsDirty && CanSubmit();
+    private bool CanSubmit() => CanEdit && !sessions.IsBusy && string.IsNullOrEmpty(ValidationText)
         && editingDevice == coordinator.Current.DeviceKey && editingGeneration == coordinator.Current.SessionGeneration
         && coordinator.Current.PendingOperationId is null && sessions.PendingSave is null;
 
@@ -165,6 +171,7 @@ public partial class DeviceSettingsPageViewModel(IErrorReporter reporter,
             IsApplying = false;
             IsBusy = false;
             RefreshDeviceActions();
+            DiscardAdvancedEdits();
         }
     }
 
@@ -209,20 +216,18 @@ public partial class DeviceSettingsPageViewModel(IErrorReporter reporter,
         return state.DeviceKey == current.DeviceKey && state.SessionGeneration == current.SessionGeneration;
     }
 
-    private bool CanRestoreDefaults() => CanEdit;
-    private bool CanUndo() => CanEdit && IsDirty;
+    private bool CanRestoreDefaults() => CanEdit && (FramesPerSecond != DeviceSettings.Default.FramesPerSecond || JpegQuality != DeviceSettings.Default.JpegQuality);
     [RelayCommand(CanExecute = nameof(CanRestoreDefaults))]
     private void RestoreDefaults()
     {
         if (!CanRestoreDefaults()) { return; }
-        Restore(DeviceSettings.Default);
-        Edited();
+        FramesPerSecond = DeviceSettings.Default.FramesPerSecond;
+        JpegQuality = DeviceSettings.Default.JpegQuality;
     }
 
-    [RelayCommand(CanExecute = nameof(CanUndo))]
-    private void Undo()
+    internal void DiscardAdvancedEdits()
     {
-        if (!CanUndo()) { return; }
+        if (IsBusy || !IsDirty) { return; }
         Restore(appliedSettings);
         Edited();
     }
@@ -237,6 +242,7 @@ public partial class DeviceSettingsPageViewModel(IErrorReporter reporter,
     private void Refresh()
     {
         OnPropertyChanged(nameof(CanEdit));
+        OnPropertyChanged(nameof(CanRotate));
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(DeviceText));
@@ -245,13 +251,12 @@ public partial class DeviceSettingsPageViewModel(IErrorReporter reporter,
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(HasApplicationSave));
         ApplyCommand.NotifyCanExecuteChanged();
-        UndoCommand.NotifyCanExecuteChanged();
         RestoreDefaultsCommand.NotifyCanExecuteChanged();
         RetryApplicationSaveCommand.NotifyCanExecuteChanged();
     }
 
     private static string FormatApplication(ThemeApplicationResult result) => result.ActiveCommitted
-        ? result.SaveState == ThemeSaveState.Saved ? "设置已发送并保存" : "设置已发送，本地保存未完成"
+        ? result.SaveState == ThemeSaveState.Saved ? "已应用" : "已应用，未保存"
         : "应用结果待确认";
     private static string Format(AppError error) => $"{error.Reason}。{error.Action}。错误编号：{error.ErrorId}";
 

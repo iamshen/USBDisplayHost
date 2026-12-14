@@ -154,8 +154,14 @@ public sealed class ThemeSessionPipeline
         }
     }
 
-    public Task<OperationResult<DeviceSnapshot>> SetStreamingAsync(bool resume, CancellationToken token)
+    public Task<OperationResult<DeviceSnapshot>> SetStreamingAsync(bool resume, CancellationToken token) =>
+        SetStreamingAsync(resume ? DeviceAction.Resume : DeviceAction.Pause, token);
+
+    public Task<OperationResult<DeviceSnapshot>> SetStreamingAsync(DeviceAction action, CancellationToken token)
     {
+        if (action is not (DeviceAction.Pause or DeviceAction.Resume or DeviceAction.Stop))
+        { throw new ArgumentOutOfRangeException(nameof(action)); }
+        bool resume = action == DeviceAction.Resume;
         lock (syncRoot)
         {
             if (closing || operation is { IsCompleted: false })
@@ -170,13 +176,13 @@ public sealed class ThemeSessionPipeline
                     AppError.Create("StreamingReceiptRecoveryRequired", "活动发送收据尚未确认，不能恢复推流", "请完成实际会话恢复，不通过暂停解除未知状态")));
             }
             var revision = active?.Context.ContentRevision ?? 0;
-            var work = new StreamingSessionWork(coordinator, scheduler, session, resume, reporter);
+            var work = new StreamingSessionWork(coordinator, scheduler, session, action, reporter);
             var task = Task.Run(async () =>
             {
                 try
                 {
                     var result = await coordinator.ExecuteAsync(key, generation,
-                        resume ? DeviceAction.Resume : DeviceAction.Pause, revision, work, token).ConfigureAwait(false);
+                        action, revision, work, token).ConfigureAwait(false);
                     if (resume && active is not null && result is OperationResult<DeviceSnapshot>.Success)
                     {
                         var resumed = producer.ResumeAfterRecovery();

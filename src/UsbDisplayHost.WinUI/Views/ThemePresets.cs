@@ -2,31 +2,72 @@ using UsbDisplayHost.Core.Themes;
 
 namespace UsbDisplayHost.WinUI.Views;
 
-internal sealed record ThemePreset(string Name, int Category, ThemeContent.Scene Content)
-{
-    public string ImagePath => $"ms-appx:///Assets/Workspace/theme{(int)Content.Backdrop}.jpg";
-}
+internal sealed record ThemePreset(string Name, int Category, ThemeContent.Scene Content);
 
 internal static class ThemePresets
 {
     private static readonly RgbColor White = new(244, 246, 248);
     private static readonly RgbColor Mint = new(73, 221, 164);
-    private static readonly RgbColor Amber = new(247, 181, 97);
-    private static readonly RgbColor Brass = new(161, 111, 55);
-    private static readonly RgbColor Background = new(18, 20, 25);
+    private static readonly RgbColor Ink = new(39, 34, 59);
+    private static readonly RgbColor Blue = new(49, 64, 224);
+    private static readonly RgbColor Green = new(18, 72, 54);
+
+    private static LayerBox H(int x, int y, int width, int height) => new(x, y, width, height, 1600, 600);
+    private static LayerBox V(int x, int y, int width, int height) => new(x, y, width, height, 600, 1600);
+
+    private static ThemeElement Layer(ThemeElementKind kind, int size, RgbColor color, LayerBox wide, LayerBox tall, string label = "") =>
+        new(kind, 0, 0, size, color, label) { Landscape = wide, Portrait = tall };
+
+    private static ThemePreset Info(string name, ThemeElementKind kind, RgbColor background, RgbColor color,
+        ThemeBackdrop backdrop = ThemeBackdrop.Solid) =>
+        new(name, 1, new ThemeContent.Scene(backdrop, background, null,
+            [Layer(kind, 112, color, H(34, 16, 1532, 568), V(15, 85, 570, 1430), name)]).Upgrade());
 
     public static IReadOnlyList<ThemePreset> All { get; } =
     [
-        Preset("黑曜时钟", 1, ThemeBackdrop.Obsidian,
-            Element(ThemeElementKind.Clock, 320, 370, 240), Element(ThemeElementKind.CpuUsage, 1320, 984, 45)),
-        Preset("琥珀翻页", 1, ThemeBackdrop.Amber, Element(ThemeElementKind.FlipClock, 160, 230, 400, Amber)),
-        Preset("薄暮山湖", 3, ThemeBackdrop.AlpineLake, Element(ThemeElementKind.Clock, 555, 65, 240)),
-        Preset("终端仪表", 2, ThemeBackdrop.Terminal, Element(ThemeElementKind.CpuUsage, 245, 235, 117, Mint),
-            Element(ThemeElementKind.MemoryUsage, 245, 596, 117, Mint)),
-        Preset("雾绿植物", 3, ThemeBackdrop.Leaves, Element(ThemeElementKind.Clock, 75, 350, 200)),
-        Preset("深海流光", 3, ThemeBackdrop.Jellyfish, Element(ThemeElementKind.Clock, 1240, 502, 176)),
-        Preset("素白表盘", 1, ThemeBackdrop.Ivory, Element(ThemeElementKind.AnalogClock, 520, 100, 440, Brass)),
-        Preset("星轨", 3, ThemeBackdrop.StarTrails, Element(ThemeElementKind.Clock, 590, 403, 220))
+        Info("AI 剩余额度", ThemeElementKind.Quota, new(26, 19, 47), new(255, 183, 94)),
+        Info("智能体动态", ThemeElementKind.Agent, new(15, 23, 22), new(197, 247, 103)),
+        Info("今日 Token 用量", ThemeElementKind.Usage, new(26, 19, 47), White),
+        Info("今日待办", ThemeElementKind.Tasks, new(241, 238, 229), Blue),
+        Info("城市天气", ThemeElementKind.Weather, new(71, 135, 248), White, ThemeBackdrop.Weather),
+        Preset("主机与副屏温度", 1, ThemeBackdrop.Solid,
+            Layer(ThemeElementKind.HostTemperature, 100, new(124, 235, 246), H(48, 164, 715, 290), V(30, 265, 540, 285)),
+            Layer(ThemeElementKind.DeviceTemperature, 100, new(255, 172, 103), H(850, 164, 705, 290), V(30, 1020, 540, 285))),
+        Info("跨平台粉丝", ThemeElementKind.Followers, new(19, 26, 48), new(141, 208, 255)),
+        Info("视频播放趋势", ThemeElementKind.Video, new(19, 25, 32), new(92, 232, 205)),
+        Info("构建进度", ThemeElementKind.Build, new(17, 21, 30), new(198, 248, 132)),
+        Preset("弦光", 2, ThemeBackdrop.Ribbons,
+            Layer(ThemeElementKind.Clock, 230, White, H(30, 112, 780, 305), V(48, 1110, 504, 235)),
+            Layer(ThemeElementKind.Date, 45, White, H(65, 424, 710, 79), V(50, 1370, 500, 85))),
+        Preset("朱砂活字", 2, ThemeBackdrop.Vermilion,
+            Layer(ThemeElementKind.Clock, 356, new(42, 24, 11), H(110, 40, 1380, 510), V(30, 140, 540, 1280))),
+        Preset("矩阵负载", 2, ThemeBackdrop.Terminal,
+            Layer(ThemeElementKind.CpuUsage, 108, Mint, H(105, 60, 1390, 212), V(42, 250, 516, 295)),
+            Layer(ThemeElementKind.MemoryUsage, 108, Mint, H(105, 310, 1390, 212), V(42, 945, 516, 295))),
+        Preset("暮山", 2, ThemeBackdrop.Dusk,
+            Layer(ThemeElementKind.Clock, 138, Ink, H(170, 54, 490, 195), V(72, 145, 456, 185)),
+            Layer(ThemeElementKind.Date, 32, Ink, H(170, 238, 490, 65), V(72, 330, 456, 65))),
+        Preset("纸白日历", 2, ThemeBackdrop.Paper,
+            Layer(ThemeElementKind.Calendar, 36, Blue, H(906, 79, 610, 442), V(48, 840, 504, 510)),
+            Layer(ThemeElementKind.Date, 120, Blue, H(84, 65, 745, 224), V(39, 127, 522, 275)),
+            Layer(ThemeElementKind.Clock, 144, Ink, H(145, 295, 616, 238), V(39, 415, 522, 228))),
+        Preset("像素巡游", 2, ThemeBackdrop.Pixels,
+            Layer(ThemeElementKind.Clock, 194, new(198, 163, 255), H(42, 138, 788, 296), V(40, 125, 520, 540))),
+        Preset("双环仪表", 2, ThemeBackdrop.Rings,
+            Layer(ThemeElementKind.CpuUsage, 122, new(84, 220, 224), H(142, 48, 504, 504), V(52, 130, 496, 496)),
+            Layer(ThemeElementKind.MemoryUsage, 122, new(231, 120, 166), H(932, 48, 504, 504), V(52, 964, 496, 496))),
+        Preset("向阳", 2, ThemeBackdrop.Sunflower,
+            Layer(ThemeElementKind.Clock, 200, Green, H(45, 122, 710, 281), V(30, 128, 540, 247)),
+            Layer(ThemeElementKind.Date, 56, Green, H(85, 415, 630, 93), V(40, 389, 520, 118))),
+        Preset("雨夜唱片店", 3, ThemeBackdrop.RainLoft),
+        Preset("末班列车", 3, ThemeBackdrop.NightTrain),
+        Preset("雪落灯街", 3, ThemeBackdrop.SnowLane),
+        Preset("极光倒影", 3, ThemeBackdrop.AuroraLake),
+        Preset("萤火之森", 3, ThemeBackdrop.FireflyBridge),
+        Preset("赤月边境", 3, ThemeBackdrop.RedMoon),
+        Preset("烟雨归舟", 3, ThemeBackdrop.InkRiver),
+        Preset("橘子海", 3, ThemeBackdrop.SunsetSea),
+        Preset("星鲸", 3, ThemeBackdrop.StarWhale)
     ];
 
     public static ThemeContent.Scene ToScene(ThemeContent content) => content switch
@@ -46,7 +87,7 @@ internal static class ThemePresets
         new ThemeElement(kind, x, y, fontSize, color ?? White, kind == ThemeElementKind.Text ? "文字" : "").MoveTo(x, y);
 
     private static ThemePreset Preset(string name, int category, ThemeBackdrop backdrop, params ThemeElement[] elements) =>
-        new(name, category, new(backdrop, Background, null, [.. elements]));
+        new(name, category, new ThemeContent.Scene(backdrop, new(18, 20, 25), null, [.. elements]).Upgrade());
 
     private static ThemeContent.Scene ToDashboard(ThemeContent.Dashboard dashboard)
     {

@@ -56,6 +56,38 @@ public sealed class DraftPreviewController : IAsyncDisposable
 
     public event Action<PreviewUpdate>? Updated;
 
+    // 库图串行生成，独立调度，避免覆盖交互预览的最新请求。
+    private readonly SemaphoreSlim thumbnailGate = new(1, 1);
+    private IFrameRenderer? thumbnailRenderer;
+
+    public async Task<PreviewUpdate> RenderThumbnailAsync(ThemeContent content, SceneCanvas canvas, bool example, CancellationToken token)
+    {
+        await thumbnailGate.WaitAsync(token);
+        try
+        {
+            if (disposed) { throw new OperationCanceledException(token); }
+            var draft = new ThemeDraft(null, 0, content);
+            if (AcquireReference(draft, out var lease) is { } error) { return new(null, 0, null, error); }
+            using (lease)
+            {
+                thumbnailRenderer ??= new Rendering.WpfFrameRenderer(assets, timeProvider, errorReporter, ((App)Microsoft.UI.Xaml.Application.Current).Components);
+                var request = new RenderRequest(content, DeviceSettings.Default, canvas.Width, canvas.Height,
+                    FrameFragmentPlan.MaximumFrameBytes, new FrameContext(null, 0, Guid.NewGuid(), 0),
+                    0, FramePurpose.Draft, timeProvider.GetLocalNow(), metrics.GetSnapshot()) { IsLibraryExample = example };
+                var result = await thumbnailRenderer.RenderAsync(request, token);
+                token.ThrowIfCancellationRequested();
+                return result switch
+                {
+                    OperationResult<EncodedFrame>.Success frame => new(null, 0, await decoder.DecodeAsync(frame.Value, token), null),
+                    OperationResult<EncodedFrame>.Failure failure => new(null, 0, null, failure.Error),
+                    OperationResult<EncodedFrame>.Unknown unknown => new(null, 0, null, unknown.Error),
+                    _ => throw new OperationCanceledException(token)
+                };
+            }
+        }
+        finally { thumbnailGate.Release(); }
+    }
+
     public void Request(ThemeDraft draft, bool force = false)
     {
         lock (syncRoot)
@@ -255,6 +287,8 @@ public sealed class DraftPreviewController : IAsyncDisposable
             {
                 lock (syncRoot)
                 {
+                    var interval = TimeSpan.FromMilliseconds(visible && desired?.Content.HasMotion == true ? 200 : 1000);
+                    if (timer.Period != interval) { timer.Period = interval; }
                     if (visible && desired is { Content.IsDynamic: true }
                         && failedRevision != desired.Revision) { signals.Writer.TryWrite(0); }
                 }
@@ -285,6 +319,16 @@ public sealed class DraftPreviewController : IAsyncDisposable
             desiredAsset = null;
             desired = null;
         }
+        await thumbnailGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (thumbnailRenderer is { } thumbnails)
+            {
+                thumbnailRenderer = null;
+                await thumbnails.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally { thumbnailGate.Release(); }
         Updated = null;
         if (Interlocked.Exchange(ref resourcesDisposed, 1) == 0) { lifetime.Dispose(); }
     }

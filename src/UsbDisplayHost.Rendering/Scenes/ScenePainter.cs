@@ -8,7 +8,7 @@ using UsbDisplayHost.Core.Themes;
 
 namespace UsbDisplayHost.Rendering.Scenes;
 
-internal sealed partial class ScenePainter(TimeProvider timeProvider)
+internal sealed partial class ScenePainter(TimeProvider timeProvider, ComponentData? components = null)
 {
     private static readonly Lazy<BitmapSource> BuiltInBackground = new(LoadBuiltInBackground);
     private readonly MetricFreshness freshness = new(timeProvider);

@@ -16,15 +16,18 @@
     <Grid>
         <Grid x:Name="Gallery" Margin="40,32,40,34" RowDefinitions="Auto,*,Auto" RowSpacing="20">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <StackPanel Orientation="Horizontal" Spacing="10" AutomationProperties.Name="主题库来源">
-                    <ToggleButton x:Name="PresetTab" Content="预设主题" Style="{StaticResource WorkspaceChoiceButton}" Click="OnPresetTabClick" />
+                <StackPanel Orientation="Horizontal" Spacing="10" AutomationProperties.Name="主题分类">
+                    <ToggleButton x:Name="PresetTab" Content="信息" Tag="1" Style="{StaticResource WorkspaceChoiceButton}" Click="OnFilterClick" />
+                    <ToggleButton x:Name="FeaturedTab" Content="精选" Tag="2" Style="{StaticResource WorkspaceChoiceButton}" Click="OnFilterClick" />
+                    <ToggleButton x:Name="MotionTab" Content="动态" Tag="3" Style="{StaticResource WorkspaceChoiceButton}" Click="OnFilterClick" />
                     <ToggleButton x:Name="MineTab" Content="我的主题" Style="{StaticResource WorkspaceChoiceButton}" Click="OnMineTabClick" />
                 </StackPanel>
-                <StackPanel x:Name="Filters" Grid.Column="1" Orientation="Horizontal" Spacing="2" AutomationProperties.Name="预设筛选">
-                    <ToggleButton Content="全部" Tag="0" Style="{StaticResource WorkspaceChoiceButton}" Click="OnFilterClick" />
-                    <ToggleButton Content="时钟" Tag="1" Style="{StaticResource WorkspaceChoiceButton}" Click="OnFilterClick" />
-                    <ToggleButton Content="仪表盘" Tag="2" Style="{StaticResource WorkspaceChoiceButton}" Click="OnFilterClick" />
-                    <ToggleButton Content="风景" Tag="3" Style="{StaticResource WorkspaceChoiceButton}" Click="OnFilterClick" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <ToggleButton x:Name="PortraitTab" Content="竖屏" Click="OnDirectionClick" />
+                    <ToggleButton x:Name="LandscapeTab" Content="横屏" Click="OnDirectionClick" />
+                    <TextBlock x:Name="ExampleLabel" Text="示例数据" VerticalAlignment="Center" Style="{StaticResource WorkspaceSupportingTextStyle}" />
+                    <Button x:Name="ImportVideo" Content="导入视频" Click="OnImportVideoClick" Visibility="Collapsed" />
+                    <Button Content="＋ 新建" Click="OnNewClick" Style="{StaticResource WorkspacePrimaryButton}" />
                 </StackPanel>
             </Grid>
             <ScrollViewer Grid.Row="1" HorizontalContentAlignment="Stretch">
@@ -40,57 +43,85 @@
                 </Grid>
             </ScrollViewer>
             <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Button Grid.Column="1" Content="重试本地保存" Command="{Binding RetryApplicationSaveCommand}" Visibility="{Binding HasApplicationSave, Converter={StaticResource ContentVisibility}}" />
                 <TextBlock x:Name="LibraryStatus" VerticalAlignment="Center" Style="{StaticResource WorkspaceSupportingTextStyle}"
                            AutomationProperties.LiveSetting="Polite" />
-                <Button x:Name="OpenThemeButton" Grid.Column="1" MinWidth="204" Content="编辑主题"
-                        Style="{StaticResource WorkspacePrimaryButton}" Click="OnOpenThemeClick" />
             </Grid>
         </Grid>
 
         <Grid x:Name="Editor" Visibility="Collapsed" Margin="36,5,38,21"
               RowDefinitions="Auto,*,Auto" RowSpacing="18">
-            <StackPanel Orientation="Horizontal" Spacing="18">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                 <Button Content="‹  主题库" Style="{StaticResource WorkspaceGhostButton}" Click="OnBackClick" />
-                <Border Width="1" Height="20" Background="{ThemeResource WorkspaceDividerBrush}" />
-                <TextBlock x:Name="EditorTitle" VerticalAlignment="Center" Style="{StaticResource WorkspaceSectionHeadingStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
-            </StackPanel>
+                <TextBlock x:Name="EditorTitle" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Style="{StaticResource WorkspaceSectionHeadingStyle}" AutomationProperties.HeadingLevel="Level1" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="UndoButton" Content="撤销" Click="OnUndoClick" />
+                    <Button x:Name="RedoButton" Content="重做" Click="OnRedoClick" />
+                    <ToggleButton x:Name="PreviewButton" Content="预览" Click="OnPreviewClick" />
+                    <Button x:Name="SaveButton" Content="保存副本" Click="OnSaveClick" />
+                    <Button x:Name="ApplySceneButton" Content="应用" Command="{Binding ApplyCommand}" Style="{StaticResource WorkspacePrimaryButton}" />
+                </StackPanel>
+            </Grid>
             <ScrollViewer Grid.Row="1" HorizontalContentAlignment="Stretch">
-                <Grid x:Name="EditorLayout" ColumnDefinitions="*,260" RowDefinitions="Auto,Auto" ColumnSpacing="28"
-                      SizeChanged="OnEditorSizeChanged" VerticalAlignment="Top" Margin="0,14,0,0">
-                    <StackPanel Spacing="11">
-                        <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="10">
-                            <TextBlock Text="本地预览" Style="{StaticResource WorkspaceSectionHeadingStyle}"
-                                       VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
-                            <Button x:Name="AddElementButton" Grid.Column="1" Content="＋ 添加元素" Style="{StaticResource WorkspaceGhostButton}">
+                <Grid x:Name="EditorLayout" ColumnDefinitions="190,*,280" ColumnSpacing="22" VerticalAlignment="Top">
+                    <StackPanel x:Name="LayerPanel" Spacing="12">
+                        <TextBlock Text="图层" Style="{StaticResource WorkspaceSectionHeadingStyle}" />
+                            <Button x:Name="AddElementButton" Content="＋ 组件" Style="{StaticResource WorkspaceGhostButton}">
                                 <Button.Flyout>
                                     <MenuFlyout>
-                                        <MenuFlyoutItem Text="时钟" Tag="Clock" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="AI 额度" Tag="Quota" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="智能体状态" Tag="Agent" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="今日用量" Tag="Usage" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="待办" Tag="Tasks" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="天气" Tag="Weather" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="温度" Tag="Sensor" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="粉丝" Tag="Followers" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="视频播放" Tag="Video" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="构建进度" Tag="Build" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="自定义数据" Tag="Custom" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="时间" Tag="Clock" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="月历" Tag="Calendar" Click="OnAddElement" />
+                                        <MenuFlyoutItem Text="日期" Tag="Date" Click="OnAddElement" />
                                         <MenuFlyoutSubItem Text="监测数据">
                                             <MenuFlyoutItem Text="CPU 使用率" Tag="CpuUsage" Click="OnAddElement" />
                                             <MenuFlyoutItem Text="内存占用" Tag="MemoryUsage" Click="OnAddElement" />
                                             <MenuFlyoutItem Text="主机温度" Tag="HostTemperature" Click="OnAddElement" />
                                             <MenuFlyoutItem Text="设备温度" Tag="DeviceTemperature" Click="OnAddElement" />
                                         </MenuFlyoutSubItem>
-                                        <MenuFlyoutItem Text="图片…" Tag="Image" Click="OnAddElement" />
+                                        <MenuFlyoutItem x:Name="ImageMenuItem" Text="图片…" Tag="Image" Click="OnAddElement" />
                                         <MenuFlyoutItem Text="文字" Tag="Text" Click="OnAddElement" />
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
-                            <Button x:Name="UndoButton" Grid.Column="2" Content="↶  撤销" Style="{StaticResource WorkspaceGhostButton}"
-                                    IsEnabled="False" Click="OnUndoClick" />
-                            <TextBlock x:Name="PreviewResolution" Grid.Column="3" Text="1920 × 1080" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       FontFamily="Consolas" FontSize="12" Foreground="{ThemeResource WorkspaceTextSecondaryBrush}" />
-                        </Grid>
-                        <Border CornerRadius="12" BorderBrush="{ThemeResource WorkspaceDividerBrush}" BorderThickness="1"
-                                Background="{ThemeResource WorkspacePreviewBrush}">
+                            <ListView x:Name="ElementList" MaxHeight="408" SelectionChanged="OnElementSelected"
+                                      AutomationProperties.Name="主题元素">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="MinHeight" Value="40" />
+                                        <Setter Property="CornerRadius" Value="8" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                            </ListView>
+                        <TextBlock Text="背景" Style="{StaticResource WorkspaceSupportingTextStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" x:Name="CanvasColumn" Spacing="11" SizeChanged="OnCanvasColumnChanged">
+                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                            <Button x:Name="DirectionButton" Click="OnDirectionClick" AutomationProperties.Name="切换画布方向" />
+                            <TextBlock x:Name="PreviewResolution" VerticalAlignment="Center" />
+                            <Button Content="−" Click="OnZoomOut" AutomationProperties.Name="缩小" />
+                            <TextBlock x:Name="ZoomText" VerticalAlignment="Center" Text="100%" />
+                            <Button Content="＋" Click="OnZoomIn" AutomationProperties.Name="放大" />
+                        </StackPanel>
+                        <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" MaxHeight="490"
+                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
                             <ContentControl x:Name="PreviewInput" IsTabStop="True" Background="Transparent"
                                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                             AutomationProperties.Name="本地预览画布，方向键微调选中元素"
-                                            PointerPressed="OnCanvasPressed" PointerMoved="OnCanvasMoved"
+                                            PointerPressed="OnCanvasPressed" PointerMoved="OnCanvasMoved" PointerExited="OnCanvasExited"
                                             PointerReleased="OnCanvasReleased" PointerCaptureLost="OnCanvasCaptureLost"
                                             KeyDown="OnCanvasKeyDown">
-                                <Viewbox x:Name="FrameViewport" Stretch="Uniform">
+                                <Viewbox x:Name="FrameViewport" Stretch="Uniform" SizeChanged="OnViewportChanged">
                                     <Grid x:Name="FrameSurface" Width="1920" Height="1080" Background="Transparent">
                                         <Image x:Name="PreviewImage" Stretch="Fill" IsHitTestVisible="False"
                                                AutomationProperties.AccessibilityView="Raw" />
@@ -102,7 +133,7 @@
                                     </Grid>
                                 </Viewbox>
                             </ContentControl>
-                        </Border>
+                        </ScrollViewer>
                         <StackPanel Spacing="4">
                             <TextBlock Text="{Binding PreviewErrorText}" Style="{StaticResource WorkspaceSupportingTextStyle}"
                                        Visibility="{Binding PreviewErrorText, Converter={StaticResource ContentVisibility}}" />
@@ -110,37 +141,29 @@
                                     Visibility="{Binding PreviewErrorText, Converter={StaticResource ContentVisibility}}" />
                         </StackPanel>
                     </StackPanel>
-                    <Border x:Name="PropertyColumn" Grid.Column="1" Padding="20,0,0,0"
-                            BorderThickness="1,0,0,0" BorderBrush="{ThemeResource WorkspaceDividerBrush}">
+                    <Border x:Name="PropertyColumn" Grid.Column="2">
                         <StackPanel Spacing="13">
-                            <TextBlock Text="元素" Style="{StaticResource WorkspaceSectionHeadingStyle}" AutomationProperties.HeadingLevel="Level2" />
-                            <ListView x:Name="ElementList" MaxHeight="190" SelectionChanged="OnElementSelected"
-                                      AutomationProperties.Name="主题元素">
-                                <ListView.ItemContainerStyle>
-                                    <Style TargetType="ListViewItem">
-                                        <Setter Property="MinHeight" Value="40" />
-                                        <Setter Property="CornerRadius" Value="8" />
-                                    </Style>
-                                </ListView.ItemContainerStyle>
-                            </ListView>
+                            <TextBlock x:Name="PropertyTitle" Style="{StaticResource WorkspaceSectionHeadingStyle}" />
                             <ContentControl x:Name="PropertyInputs" HorizontalContentAlignment="Stretch">
                             <StackPanel x:Name="Properties" Spacing="12">
                                 <Border Height="1" Background="{ThemeResource WorkspaceDividerBrush}" />
-                                <TextBlock Text="位置" FontWeight="SemiBold" />
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                    <NumberBox x:Name="ElementX" Header="X" Style="{StaticResource ElementInputStyle}"
-                                               AutomationProperties.Name="元素 X 坐标" ValueChanged="OnPositionChanged" />
-                                    <NumberBox x:Name="ElementY" Grid.Column="1" Header="Y" Style="{StaticResource ElementInputStyle}"
-                                               AutomationProperties.Name="元素 Y 坐标" ValueChanged="OnPositionChanged" />
+                                <Button x:Name="SourceButton" Content="数据源" Click="OnSourceClick" HorizontalAlignment="Stretch" />
+                                <Grid ColumnDefinitions="*,42,120">
+                                    <TextBlock Text="背景颜色" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" x:Name="FillSwatch" Width="32" AutomationProperties.Name="选择背景颜色" Click="OnPickColor" />
+                                    <TextBox x:Name="FillColor" Grid.Column="2" MaxLength="7" LostFocus="OnFillLost" AutomationProperties.Name="背景颜色" />
                                 </Grid>
+                                <NumberBox x:Name="FillTransparency" Header="背景透明度（%）" Minimum="0" Maximum="100"
+                                           ValueChanged="OnTransparencyChanged" Style="{StaticResource ElementInputStyle}" />
                                 <Grid x:Name="FontRow" ColumnDefinitions="*,110">
                                     <TextBlock Text="字号" VerticalAlignment="Center" />
                                     <NumberBox x:Name="ElementFont" Grid.Column="1" Style="{StaticResource ElementInputStyle}"
-                                               Minimum="12" Maximum="440" ValueChanged="OnFontChanged" AutomationProperties.Name="字号" />
+                                               Minimum="12" Maximum="360" ValueChanged="OnFontChanged" AutomationProperties.Name="字号" />
                                 </Grid>
-                                <Grid x:Name="ColorRow" ColumnDefinitions="*,120">
+                                <Grid x:Name="ColorRow" ColumnDefinitions="*,42,120">
                                     <TextBlock Text="文字颜色" VerticalAlignment="Center" />
-                                    <TextBox x:Name="ElementColor" Grid.Column="1" FontFamily="Consolas" MaxLength="7"
+                                    <Button Grid.Column="1" x:Name="TextSwatch" Width="32" AutomationProperties.Name="选择文字颜色" Click="OnPickColor" />
+                                    <TextBox x:Name="ElementColor" Grid.Column="2" FontFamily="Consolas" MaxLength="7"
                                              LostFocus="OnColorLost" KeyDown="OnColorKeyDown" AutomationProperties.Name="文字颜色" />
                                 </Grid>
                                 <TextBox x:Name="ElementText" Header="文字内容" MaxLength="120"
@@ -151,12 +174,25 @@
                                     <x:String>填充裁剪</x:String>
                                 </ComboBox>
                                 <Border Height="1" Background="{ThemeResource WorkspaceDividerBrush}" />
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                                    <TextBlock Text="拖动移动 · 方向键微调" VerticalAlignment="Center" FontSize="12"
-                                               TextWrapping="Wrap" Foreground="{ThemeResource WorkspaceTextSecondaryBrush}" />
-                                    <Button Grid.Column="1" Content="移除" Style="{StaticResource WorkspaceGhostButton}"
-                                            AutomationProperties.Name="移除选中元素" Click="OnRemoveClick" />
+                                <TextBlock x:Name="OverflowHint" Text="内容可能超出图层，请调整尺寸或字号。" TextWrapping="Wrap"
+                                           Foreground="{ThemeResource WorkspaceWarningBrush}" Visibility="Collapsed" />
+                                <TextBlock Text="位置与尺寸 · px" FontWeight="SemiBold" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <NumberBox x:Name="ElementX" Header="X" Style="{StaticResource ElementInputStyle}"
+                                               AutomationProperties.Name="元素 X 坐标" ValueChanged="OnPositionChanged" />
+                                    <NumberBox x:Name="ElementY" Grid.Column="1" Header="Y" Style="{StaticResource ElementInputStyle}"
+                                               AutomationProperties.Name="元素 Y 坐标" ValueChanged="OnPositionChanged" />
                                 </Grid>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <NumberBox x:Name="ElementWidth" Header="宽" Style="{StaticResource ElementInputStyle}" ValueChanged="OnPositionChanged" />
+                                    <NumberBox x:Name="ElementHeight" Grid.Column="1" Header="高" Style="{StaticResource ElementInputStyle}" ValueChanged="OnPositionChanged" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="↑" Click="OnLayerUp" AutomationProperties.Name="图层上移" ToolTipService.ToolTip="图层上移" />
+                                    <Button Content="↓" Click="OnLayerDown" AutomationProperties.Name="图层下移" ToolTipService.ToolTip="图层下移" />
+                                    <Button x:Name="DuplicateButton" Content="复制" Click="OnDuplicateClick" />
+                                    <Button Content="移除" Click="OnRemoveClick" />
+                                </StackPanel>
                             </StackPanel>
                             </ContentControl>
                         </StackPanel>
@@ -167,7 +203,7 @@
                 <StackPanel Spacing="4" VerticalAlignment="Center">
                     <TextBlock x:Name="EditStatus" Style="{StaticResource WorkspaceSupportingTextStyle}" AutomationProperties.LiveSetting="Polite" />
                     <TextBlock Text="{Binding ApplicationText}" Style="{StaticResource WorkspaceSupportingTextStyle}"
-                               Visibility="{Binding ApplicationText, Converter={StaticResource ContentVisibility}}" AutomationProperties.LiveSetting="Polite" />
+                               Visibility="{Binding HasApplicationSave, Converter={StaticResource ContentVisibility}}" AutomationProperties.LiveSetting="Polite" />
                     <TextBlock Text="{Binding ErrorText}" Style="{StaticResource WorkspaceSupportingTextStyle}"
                                Foreground="{ThemeResource WorkspaceErrorBrush}" Visibility="{Binding ErrorText, Converter={StaticResource ContentVisibility}}" />
                     <Button Content="重试本地保存" Command="{Binding RetryApplicationSaveCommand}"
@@ -175,11 +211,7 @@
                     <Button Content="取消应用" Command="{Binding ApplyCancelCommand}"
                             Visibility="{Binding IsApplying, Converter={StaticResource ContentVisibility}}" />
                 </StackPanel>
-                <Button Grid.Column="1" Content="{Binding ApplyLabel}" Command="{Binding ApplyCommand}"
-                        MinWidth="172" MinHeight="46" Style="{StaticResource WorkspaceSecondaryButton}" />
-                <Button x:Name="SaveButton" Grid.Column="2" Content="保存主题" MinWidth="196"
-                        Style="{StaticResource WorkspacePrimaryButton}" Click="OnSaveClick" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding EditorStatus}"
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding EditorStatus}" Visibility="{Binding EditorStatus, Converter={StaticResource ContentVisibility}}"
                            FontSize="12" HorizontalAlignment="Center" MaxWidth="178" TextWrapping="Wrap"
                            Foreground="{ThemeResource WorkspaceTextSecondaryBrush}" />
             </Grid>

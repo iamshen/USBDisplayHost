@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>主题卡片 · 交互交付</title>
+</head>
+<body>
+<style>*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}body,button{font:15px "Segoe UI","Microsoft YaHei",sans-serif}header,nav,.row,.bar,footer{display:flex;align-items:center;gap:14px}header{height:62px;background:#111316;padding:0 26px;gap:38px}nav{gap:6px}button{color:inherit;border:0;background:#30343b;padding:10px 18px;border-radius:7px;font-weight:500}nav button,.quiet{background:transparent;color:#bec4cb}.on{background:#30343b;color:white}.primary{background:#d3f785;color:#1a2711;font-weight:650}.grow{flex:1}.muted,small{color:#b2b9c2}small{font-size:13px}.lime{color:#d3f785}h1{font-size:28px;letter-spacing:-.6px}h2{font-size:20px}h3{font-size:16px}main{padding:30px 40px}.bar{justify-content:space-between}p{line-height:1.65;color:#bec4cc}.row{padding:19px 0;border-bottom:1px solid #34383e}.panel{background:#21242a;border-radius:13px;padding:24px}.field{background:#121418;border:1px solid #484d54;border-radius:6px;padding:10px 14px;min-width:100px}.face{position:relative;overflow:hidden;border-radius:7px;text-align:center;isolation:isolate;font-variant-numeric:tabular-nums;line-height:1}.face img,.shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.shade{z-index:-1;background:linear-gradient(#06101d88,transparent 63%,#0007)}.face strong{display:block;font-weight:500}.caption{margin-top:9px;font-size:15px}.rail{width:225px;background:#1d2025;padding:22px}.block{padding:14px 12px;border-radius:7px}.line{height:5px;border-radius:3px;background:#444951;margin:12px 0}.line div{height:100%;background:#cff587;border-radius:3px}footer{position:absolute;bottom:0;left:0;right:0;height:74px;padding:0 36px;border-top:1px solid #36393e;background:#1b1e22}.catalog{gap:16px;justify-content:center;overflow-y:auto;max-height:638px;padding:4px 0 12px;scrollbar-width:thin;scrollbar-color:#535b66 transparent}.catalog section,.sample{position:relative;border-radius:7px}.current{outline:2px solid #d3f785;outline-offset:1px}.mark{position:absolute;bottom:10px;right:10px;display:grid;place-items:center;width:30px;height:30px;background:#d3f785;color:#16220b;border-radius:50%}.sample .tools{display:none}.sample.show .tools{display:flex;opacity:1;pointer-events:auto}.tools{position:absolute;right:12px;top:12px;display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity .14s}.vertical .tools{flex-direction:column}.catalog section:hover .tools,.catalog section:focus-within .tools{opacity:1;pointer-events:auto}.tools button{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;padding:0;background:#101319e8;color:white;box-shadow:0 2px 8px #0004;cursor:pointer}.tools button:last-child{background:#d3f785;color:#142109}.tools button:hover{filter:brightness(1.18)}.tools button:focus-visible{outline:2px solid white;outline-offset:2px}@media(hover:none){.tools{opacity:1;pointer-events:auto}}.flip{display:flex;align-items:center;gap:4px;background:#101215;padding:4px;border-radius:8px}.flip label{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:5px;cursor:pointer;color:#bbc3cc}.flip label:has(input:checked){background:#373d45;color:white}.flip input{position:absolute;opacity:0;width:1px}.flip label:focus-within{outline:2px solid #d3f785}.catalog{display:none}main:has(.portrait:checked) .vertical,main:has(.landscape:checked) .horizontal{display:grid}header{height:76px;position:relative;justify-content:center;padding:16px 0 0;background:transparent}header nav{height:48px;padding:6px 8px 6px 6px;gap:4px;border-radius:30px;background:#30394d;box-shadow:inset 0 1px #ffffff0d}header nav button{height:36px;min-width:72px;padding:0 20px;border-radius:22px;color:#d4d9e5;font-size:14px}header nav button.on{background:#fafafd;color:#1f2531;font-weight:600;box-shadow:0 1px 4px #0002}header nav button:focus-visible{outline:2px solid white;outline-offset:2px}.monitor{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#1b2130;margin-right:4px}.win{position:absolute;right:16px;top:6px;color:#c9ced8;font:14px Segoe UI;word-spacing:28px}</style>
+<div style="width:1164px;height:812px;background:#17191d;color:#f5f6f7;position:relative;overflow:hidden">
+<main style="padding:12px 50px">
+<div class="bar">
+<h1>主题卡片</h1>
+<small>横屏 3 列　·　竖屏 5 列</small>
+</div>
+<div style="display:flex;justify-content:space-between;margin-top:8px">
+<div style="width:344px">
+<h3>默认</h3>
+<div style="height:9px">
+</div>
+<div class="sample vertical " style="width:204px;height:544px;margin:0 auto 10px">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/弦光竖屏预览.png" alt="弦光竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑弦光" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用弦光" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</div>
+<div class="sample horizontal " style="width:344px;height:129px;margin:0 auto 10px">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/弦光横屏预览.png" alt="弦光横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑弦光" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用弦光" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</div>
+</div>
+<div style="width:344px">
+<h3>悬停 / 聚焦</h3>
+<div style="height:9px">
+</div>
+<div class="sample vertical show" style="width:204px;height:544px;margin:0 auto 10px">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/弦光竖屏预览.png" alt="弦光竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑弦光" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用弦光" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</div>
+<div class="sample horizontal show" style="width:344px;height:129px;margin:0 auto 10px">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/弦光横屏预览.png" alt="弦光横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑弦光" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用弦光" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+</div>
+</div>
+<div style="width:344px">
+<h3>已应用</h3>
+<div style="height:9px">
+</div>
+<div class="sample vertical current" style="width:204px;height:544px;margin:0 auto 10px">
+<div style="display:grid;place-items:center;width:204px;height:544px;overflow:hidden;border-radius:6px">
+<img src="assets/弦光竖屏预览.png" alt="弦光竖屏预览" style="display:block;width:204px;height:544px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑弦光" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用弦光" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+<span class="mark" role="img" aria-label="已应用" title="已应用">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+<rect x="2" y="3" width="20" height="14" rx="2"/>
+<path d="M8 10l3 3 5-6M12 17v4m-5 0h10"/>
+</svg>
+</span>
+</div>
+<div class="sample horizontal current" style="width:344px;height:129px;margin:0 auto 10px">
+<div style="display:grid;place-items:center;width:344px;height:129px;overflow:hidden;border-radius:6px">
+<img src="assets/弦光横屏预览.png" alt="弦光横屏预览" style="display:block;width:344px;height:129px;object-fit:contain;border-radius:6px">
+</div>
+<div class="tools">
+<button aria-label="编辑弦光" title="编辑">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1Z M14 6l4 4"/>
+</svg>
+</button>
+<button aria-label="应用弦光" title="应用">
+<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12.5 9.5 18 20 6.5"/>
+</svg>
+</button>
+</div>
+<span class="mark" role="img" aria-label="已应用" title="已应用">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+<rect x="2" y="3" width="20" height="14" rx="2"/>
+<path d="M8 10l3 3 5-6M12 17v4m-5 0h10"/>
+</svg>
+</span>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body>
+</html>

@@ -127,9 +127,11 @@ internal static class ConfigurationCodec
             "scene" when data.Elements is { } elements => new ThemeContent.Scene(data.Backdrop, data.Background, data.AssetId, elements),
             _ => null
         };
-        return content is not null && ThemeValidation.Validate(content) is OperationResult<Unit>.Success
-            ? new OperationResult<ThemeContent>.Success(content)
-            : Invalid<ThemeContent>();
+        if (content is null || ThemeValidation.Validate(content) is not OperationResult<Unit>.Success)
+        { return Invalid<ThemeContent>(); }
+        if (content is ThemeContent.Scene scene && scene.Elements.All(item => item.Id == Guid.Empty))
+        { content = scene.Upgrade(); }
+        return new OperationResult<ThemeContent>.Success(content);
     }
 
     private static OperationResult<T> Invalid<T>() => new OperationResult<T>.Failure(AppError.Create(

@@ -23,6 +23,8 @@ public sealed class DeviceSnapshotPresenter : IAsyncDisposable
     private readonly Task reading;
     private readonly Task readingLifecycle;
     private DeviceSnapshot latest;
+    private long presentedLifecycle = -1;
+    private long sampledVersion = -1;
     private SessionLifecycleSnapshot latestLifecycle;
     private string? pendingError;
     private bool visible, stopped;
@@ -39,6 +41,7 @@ public sealed class DeviceSnapshotPresenter : IAsyncDisposable
         this.themes = themes;
         this.deviceSettings = deviceSettings;
         this.applicationSettings = applicationSettings;
+        devices.StatusSampled += OnStatusSampled;
         devices.Apply(latest);
         devices.ApplyLifecycle(latestLifecycle);
         readingLifecycle = Task.Run(ReadLifecycleAsync);
@@ -131,6 +134,19 @@ public sealed class DeviceSnapshotPresenter : IAsyncDisposable
         }
     }
 
+    private void OnStatusSampled()
+    {
+        lock (syncRoot)
+        {
+            if (stopped) { return; }
+            // 查询完成时订阅队列可能还停留在“正在查询”，用最新结果覆盖中间态。
+            latest = coordinator.Current;
+            sampledVersion = latest.Version;
+            latestLifecycle = sessions.Current;
+            Schedule();
+        }
+    }
+
     private void Present()
     {
         DeviceSnapshot snapshot;
@@ -140,11 +156,23 @@ public sealed class DeviceSnapshotPresenter : IAsyncDisposable
         {
             pending = false;
             if (!visible || stopped) { return; }
+            if (devices.IsSamplingStatus && latest.Connection == ConnectionState.Ready
+                && latest.DeviceKey == devices.Snapshot.DeviceKey && latest.Error is null && pendingError is null) { return; }
             snapshot = latest; error = pendingError;
             lifecycle = latestLifecycle;
         }
         try
         {
+            if (snapshot.Version == sampledVersion && error is null && lifecycle.Version == presentedLifecycle
+                && snapshot with { Version = devices.Snapshot.Version } == devices.Snapshot
+                && snapshot.PendingOperationId is null && snapshot.Connection == ConnectionState.Ready
+                && snapshot.Version > devices.Snapshot.Version)
+            {
+                devices.Apply(snapshot);
+                themes.RefreshApplyAvailability();
+                return;
+            }
+            presentedLifecycle = lifecycle.Version;
             devices.ApplyLifecycle(lifecycle);
             themes.RefreshDeviceActions();
             deviceSettings.RefreshDeviceActions();
@@ -172,6 +200,7 @@ public sealed class DeviceSnapshotPresenter : IAsyncDisposable
     }
     private async Task StopCoreAsync()
     {
+        devices.StatusSampled -= OnStatusSampled;
         stopped = true; pending = false;
         await lifetime.CancelAsync().ConfigureAwait(false);
         if (subscription is not null) { await subscription.DisposeAsync().ConfigureAwait(false); }

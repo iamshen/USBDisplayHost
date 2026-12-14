@@ -23,8 +23,12 @@ public sealed partial class ThemePageViewModel
             ShowMemoryUsage = true;
             ShowHostTemperature = false;
             ShowDeviceTemperature = false;
+            assetId = nextAsset;
             switch (value.Content)
             {
+                case ThemeContent.Scene scene:
+                    BackgroundColor = ThemeFields.ColorText(scene.Background);
+                    break;
                 case ThemeContent.Image image:
                     SelectedTemplate = ThemeKind.Image;
                     assetId = image.AssetId;
