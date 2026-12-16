@@ -153,6 +153,11 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
                     {
                         lock (syncRoot)
                         {
+                            if (failure.Error.Code == "DeviceJpegDecodeFailed")
+                            {
+                                // 本地解码失败时暂停该修订，避免持续占用系统资源并刷满日志。
+                                failedRevision = receipt.Context.ContentRevision;
+                            }
                             if (!receiptRecoveryRequired) { error = failure.Error; errorRevision = receipt.Context.ContentRevision; }
                         }
                     }

@@ -7,6 +7,7 @@ namespace UsbDisplayHost.Rendering.Images;
 
 public sealed class WpfImageValidator(IErrorReporter errorReporter) : IImageValidator
 {
+    private static readonly StaDecodeWorker Worker = new("UsbDisplayHost.ImageImport");
     private readonly SemaphoreSlim importGate = new(1, 1);
 
     public async Task<OperationResult<ImageInfo>> ValidateAsync(Stream source, CancellationToken cancellationToken)
@@ -16,31 +17,15 @@ public sealed class WpfImageValidator(IErrorReporter errorReporter) : IImageVali
         {
             await importGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             entered = true;
-            var completion = new TaskCompletionSource<OperationResult<ImageInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var thread = new Thread(() =>
+            return await Worker.RunAsync<OperationResult<ImageInfo>>(() =>
             {
-                try
+                return WpfImageLoader.Load(source, cancellationToken) switch
                 {
-                    completion.TrySetResult(WpfImageLoader.Load(source, cancellationToken) switch
-                    {
-                        OperationResult<DecodedImage>.Success image => new OperationResult<ImageInfo>.Success(image.Value.Info),
-                        OperationResult<DecodedImage>.Failure failure => new OperationResult<ImageInfo>.Failure(failure.Error),
-                        _ => new OperationResult<ImageInfo>.Cancelled()
-                    });
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    completion.TrySetResult(new OperationResult<ImageInfo>.Cancelled());
-                }
-                catch (Exception exception) when (exception is not OutOfMemoryException)
-                {
-                    completion.TrySetResult(Failure(exception));
-                }
-            }) { IsBackground = true, Name = "UsbDisplayHost.ImageImport" };
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            // 不用取消等待提前归还流，必须等 STA 解码实际结束。
-            return await completion.Task.ConfigureAwait(false);
+                    OperationResult<DecodedImage>.Success image => new OperationResult<ImageInfo>.Success(image.Value.Info),
+                    OperationResult<DecodedImage>.Failure failure => new OperationResult<ImageInfo>.Failure(failure.Error),
+                    _ => new OperationResult<ImageInfo>.Cancelled()
+                };
+            }, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

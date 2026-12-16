@@ -204,7 +204,7 @@ public sealed partial class ThemesPage : UserControl
         if (!showLibrary || editing) { return; }
         if (result is OperationResult<SavedThemesResult>.Success loaded)
         {
-            LibraryStatus.Text = loaded.Value.ReadWarning is { } warning ? ErrorText(warning) : string.Empty;
+            LibraryStatus.Text = loaded.Value.ReadWarning is not null ? "部分主题无法读取" : string.Empty;
             var items = loaded.Value.Themes.Select(theme => new GalleryItem(theme.Name, theme.Content, theme.Id)).ToList();
             if (viewModel is { EditorContent: var current } && current is not ThemeContent.Scene && current != ThemeContent.Default)
             {
@@ -295,9 +295,9 @@ public sealed partial class ThemesPage : UserControl
                     }
                     cards[i].Image.Child = new Image { Source = source, Stretch = Stretch.Uniform };
                 }
-                else if (result.Error is { } error)
+                else if (result.Error is not null)
                 {
-                    cards[i].Image.Child = new TextBlock { Text = ErrorText(error), TextWrapping = TextWrapping.Wrap };
+                    cards[i].Image.Child = new TextBlock { Text = "预览失败", TextWrapping = TextWrapping.Wrap };
                 }
             }
             while (live.Count > 0)
@@ -313,8 +313,8 @@ public sealed partial class ThemesPage : UserControl
                     token.ThrowIfCancellationRequested();
                     if (refreshed.Image is ImageSource image)
                     { cards[index].Image.Child = new Image { Source = image, Stretch = Stretch.Uniform }; }
-                    else if (refreshed.Error is { } failure)
-                    { cards[index].Image.Child = new TextBlock { Text = ErrorText(failure), TextWrapping = TextWrapping.Wrap }; }
+                    else if (refreshed.Error is not null)
+                    { cards[index].Image.Child = new TextBlock { Text = "预览失败", TextWrapping = TextWrapping.Wrap }; }
                     else { continue; }
                     live[index] = (previous.Scene, current);
                 }
@@ -431,7 +431,7 @@ public sealed partial class ThemesPage : UserControl
         if (!model.SetEditorContent(item.Content)) { LibraryStatus.Text = model.ErrorText; return; }
         model.MarkLocallySaved(item.Content);
         await model.ApplyCommand.ExecuteAsync(null);
-        LibraryStatus.Text = model.ErrorText.Length > 0 || !model.HasApplicationSave ? model.ErrorText : model.ApplicationText;
+        LibraryStatus.Text = model.HasApplicationSave ? model.ApplicationText : string.Empty;
         foreach (var refresh in cardRefresh) { refresh(); }
     }
 
@@ -615,17 +615,14 @@ public sealed partial class ThemesPage : UserControl
         }
     }
 
-    private static string ResultText<T>(OperationResult<T> result, string fallback) => result switch
+    private static string ResultText<T>(OperationResult<T> result, string fallback) =>
+        result is OperationResult<T>.Unknown ? "操作结果待确认" : fallback;
+
+    private string Report(Exception exception, string operation, string reason)
     {
-        OperationResult<T>.Failure error => ErrorText(error.Error),
-        OperationResult<T>.Unknown unknown => ErrorText(unknown.Error),
-        _ => fallback
-    };
-
-    private static string ErrorText(AppError error) => $"{error.Reason}。{error.Action}（错误编号：{error.ErrorId}）";
-
-    private string Report(Exception exception, string operation, string reason) =>
-        $"{reason}。错误编号：{reporter!.Report(exception, operation).ErrorId}";
+        reporter!.Report(exception, operation);
+        return reason;
+    }
 
     private void OnDirectionClick(object sender, RoutedEventArgs args)
     {

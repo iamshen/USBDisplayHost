@@ -12,6 +12,7 @@ namespace UsbDisplayHost.Rendering.Images;
 
 public sealed class WpfJpegFrameValidator(IErrorReporter errorReporter) : IJpegFrameValidator
 {
+    private static readonly StaDecodeWorker Worker = new("UsbDisplayHost.JpegValidation");
     private readonly SemaphoreSlim decodeGate = new(1, 1);
 
     public async Task<OperationResult<JpegFrameInfo>> ValidateAsync(EncodedFrame frame, DeviceCapabilities capabilities,
@@ -47,44 +48,28 @@ public sealed class WpfJpegFrameValidator(IErrorReporter errorReporter) : IJpegF
                 return Reject("UnsupportedFirmwareJpeg", "JPEG 编码信息与设备尺寸或固件清单不匹配");
             }
             cancellationToken.ThrowIfCancellationRequested();
-            var completion = new TaskCompletionSource<OperationResult<JpegFrameInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var thread = new Thread(() =>
+            return await Worker.RunAsync<OperationResult<JpegFrameInfo>>(() =>
             {
-                try
+                using var stream = new MemoryStream(bytes, writable: false);
+                // 设备帧使用 SOF 物理像素，不应用素材 EXIF 旋转或 DPI 缩放。
+                var decoder = new JpegBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                if (decoder.Frames.Count != 1 || decoder.Frames[0].PixelWidth != info.Width
+                    || decoder.Frames[0].PixelHeight != info.Height)
                 {
-                    using var stream = new MemoryStream(bytes, writable: false);
-                    // 设备帧使用 SOF 物理像素，不应用素材 EXIF 旋转或 DPI 缩放。
-                    var decoder = new JpegBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-                    if (decoder.Frames.Count != 1 || decoder.Frames[0].PixelWidth != info.Width
-                        || decoder.Frames[0].PixelHeight != info.Height)
-                    {
-                        completion.TrySetResult(Reject("JpegDecodeMismatch", "JPEG 解码尺寸与编码信息不一致"));
-                        return;
-                    }
-                    var pixels = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
-                    int stride = checked(info.Width * 4);
-                    const int rows = 32;
-                    byte[] strip = new byte[checked(stride * Math.Min(rows, info.Height))];
-                    for (int row = 0; row < info.Height; row += rows)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        pixels.CopyPixels(new Int32Rect(0, row, info.Width, Math.Min(rows, info.Height - row)), strip, stride, 0);
-                    }
+                    return Reject("JpegDecodeMismatch", "JPEG 解码尺寸与编码信息不一致");
+                }
+                var pixels = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+                int stride = checked(info.Width * 4);
+                const int rows = 32;
+                byte[] strip = new byte[checked(stride * Math.Min(rows, info.Height))];
+                for (int row = 0; row < info.Height; row += rows)
+                {
                     cancellationToken.ThrowIfCancellationRequested();
-                    completion.TrySetResult(new OperationResult<JpegFrameInfo>.Success(info));
+                    pixels.CopyPixels(new Int32Rect(0, row, info.Width, Math.Min(rows, info.Height - row)), strip, stride, 0);
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    completion.TrySetResult(new OperationResult<JpegFrameInfo>.Cancelled());
-                }
-                catch (Exception exception) when (exception is not OutOfMemoryException)
-                {
-                    completion.TrySetResult(Failure(exception));
-                }
-            }) { IsBackground = true, Name = "UsbDisplayHost.JpegValidation" };
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            return await completion.Task.ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return new OperationResult<JpegFrameInfo>.Success(info);
+            }, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

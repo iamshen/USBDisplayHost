@@ -36,7 +36,7 @@ public sealed class WorkspaceNoticeLifetime : IDisposable
             [devices.ResumeStreamingCommand] = () => new(devices.StreamingResultText, devices.StreamingErrorText.Length != 0),
             [devices.DisconnectCommand] = () => new(devices.DisconnectText, devices.DisconnectErrorText.Length != 0),
             [devices.RetryPendingSaveCommand] = () => new(devices.LocalSaveResultText, devices.LocalSaveErrorText.Length != 0),
-            [themes.ApplyCommand] = () => new(themes.ApplicationText, themes.ErrorText.Length != 0),
+            [themes.ApplyCommand] = () => new(themes.ApplicationText, themes.ApplyError is not null),
             [settings.ApplyCommand] = () => new(settings.ApplicationText, settings.ErrorText.Length != 0)
         };
         foreach (var command in commands.Keys) { command.PropertyChanged += OnCommandChanged; }
