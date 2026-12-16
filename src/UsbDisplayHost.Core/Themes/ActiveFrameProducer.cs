@@ -153,12 +153,12 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
                     {
                         lock (syncRoot)
                         {
-                            if (failure.Error.Code == "DeviceJpegDecodeFailed")
+                            if (failedRevision != -1 && failure.Error.Code == "DeviceJpegDecodeFailed")
                             {
                                 // 本地解码失败时暂停该修订，避免持续占用系统资源并刷满日志。
                                 failedRevision = receipt.Context.ContentRevision;
                             }
-                            if (!receiptRecoveryRequired) { error = failure.Error; errorRevision = receipt.Context.ContentRevision; }
+                            if (failedRevision != -1 && !receiptRecoveryRequired) { error = failure.Error; errorRevision = receipt.Context.ContentRevision; }
                         }
                     }
                 }
@@ -175,7 +175,7 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
                     {
                         lock (syncRoot)
                         {
-                            if (!receiptRecoveryRequired && failedRevision != receipt.Context.ContentRevision)
+                            if (failedRevision != -1 && !receiptRecoveryRequired && failedRevision != receipt.Context.ContentRevision)
                             {
                                 error = null; errorRevision = null;
                             }
@@ -226,7 +226,7 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
     {
         lock (syncRoot)
         {
-            if (stopping || !scheduler.CanAcceptFrames || coordinator.CurrentActiveProfile is not { } active
+            if (stopping || failedRevision == -1 || !scheduler.CanAcceptFrames || coordinator.CurrentActiveProfile is not { } active
                 || active.Context.DeviceKey != deviceKey || active.Context.SessionGeneration != generation
                 || coordinator.ResolveFrameOperation(new(deviceKey, generation, active.Context.OperationId, active.PipelineRevision))
                     is not OperationResult<OperationContext>.Success)
