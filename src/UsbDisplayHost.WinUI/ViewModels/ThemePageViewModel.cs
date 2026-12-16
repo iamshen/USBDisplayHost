@@ -131,11 +131,11 @@ public sealed partial class ThemePageViewModel : ObservableObject
 
     private bool refreshStopped;
 
-    private bool IsDecodeStopped() =>
+    private bool IsRefreshStopped() =>
         coordinator.CurrentActiveProfile is { } active
-        && sessions.CaptureTransport() is { Producer.Error.Code: "DeviceJpegDecodeFailed" } transport
+        && sessions.CaptureTransport() is { Producer.RequiresReceiptRecovery: false } transport
         && transport.DeviceKey == active.Context.DeviceKey && transport.Generation == active.Context.SessionGeneration
-        && transport.Producer.ErrorRevision == active.PipelineRevision;
+        && transport.Producer.FailedRevision == active.PipelineRevision;
 
     public bool IsApplied(ThemeContent content) => !refreshStopped && coordinator.Current.Streaming != StreamingState.Stopped
         && coordinator.CurrentActiveProfile is { } active
@@ -192,7 +192,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
     internal void RefreshApplyAvailability()
     {
         // 打开主题可能恰逢状态查询。只在可用性变化时更新，不随每一帧刷新界面。
-        bool stopped = IsDecodeStopped();
+        bool stopped = IsRefreshStopped();
         if (lastApplyAvailability == IsApplyAvailable && refreshStopped == stopped) { return; }
         refreshStopped = stopped;
         lastApplyAvailability = IsApplyAvailable;
@@ -221,7 +221,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
             previewOutput = output;
             RefreshCanvas();
         }
-        refreshStopped = IsDecodeStopped();
+        refreshStopped = IsRefreshStopped();
         SynchronizeActiveContent();
         OnPropertyChanged(nameof(SessionDeviceText));
         OnPropertyChanged(nameof(EditorStatus));
@@ -398,7 +398,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
     public Task InitializeAsync()
     {
         if (initialization is not null) { return initialization; }
-        refreshStopped = IsDecodeStopped();
+        refreshStopped = IsRefreshStopped();
         SynchronizeActiveContent();
         preview.Request(draft);
         return initialization = Task.CompletedTask;

@@ -10,7 +10,7 @@ using UsbDisplayHost.Core.Transport;
 namespace UsbDisplayHost.Core.Themes;
 
 public sealed record ActiveFrameProducerStatus(bool IsStopping, long RenderedFrames, int PendingReceipts,
-    AppError? Error, long? ErrorRevision, bool RequiresReceiptRecovery);
+    AppError? Error, long? ErrorRevision, bool RequiresReceiptRecovery, long? FailedRevision = null);
 
 // 每个物理会话一个产帧循环；静态主题由应用首帧更新，动态主题每秒读取最新活动配置。
 public sealed class ActiveFrameProducer : IAsyncDisposable
@@ -58,7 +58,7 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
 
     public ActiveFrameProducerStatus Current
     {
-        get { lock (syncRoot) { return new(stopping, rendered, pendingReceipts, error, errorRevision, receiptRecoveryRequired); } }
+        get { lock (syncRoot) { return new(stopping, rendered, pendingReceipts, error, errorRevision, receiptRecoveryRequired, failedRevision); } }
     }
 
     private async Task RunAsync()
