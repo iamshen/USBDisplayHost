@@ -10,7 +10,7 @@ using UsbDisplayHost.Core.Transport;
 namespace UsbDisplayHost.Core.Themes;
 
 public sealed record ActiveFrameProducerStatus(bool IsStopping, long RenderedFrames, int PendingReceipts,
-    AppError? Error, long? ErrorRevision, bool RequiresReceiptRecovery);
+    AppError? Error, long? ErrorRevision, bool RequiresReceiptRecovery, long? FailedRevision = null);
 
 // 每个物理会话一个产帧循环；静态主题由应用首帧更新，动态主题每秒读取最新活动配置。
 public sealed class ActiveFrameProducer : IAsyncDisposable
@@ -58,7 +58,7 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
 
     public ActiveFrameProducerStatus Current
     {
-        get { lock (syncRoot) { return new(stopping, rendered, pendingReceipts, error, errorRevision, receiptRecoveryRequired); } }
+        get { lock (syncRoot) { return new(stopping, rendered, pendingReceipts, error, errorRevision, receiptRecoveryRequired, failedRevision); } }
     }
 
     private async Task RunAsync()
@@ -153,7 +153,12 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
                     {
                         lock (syncRoot)
                         {
-                            if (!receiptRecoveryRequired) { error = failure.Error; errorRevision = receipt.Context.ContentRevision; }
+                            if (failedRevision != -1 && failure.Error.Code == "DeviceJpegDecodeFailed")
+                            {
+                                // 本地解码失败时暂停该修订，避免持续占用系统资源并刷满日志。
+                                failedRevision = receipt.Context.ContentRevision;
+                            }
+                            if (failedRevision != -1 && !receiptRecoveryRequired) { error = failure.Error; errorRevision = receipt.Context.ContentRevision; }
                         }
                     }
                 }
@@ -170,7 +175,7 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
                     {
                         lock (syncRoot)
                         {
-                            if (!receiptRecoveryRequired && failedRevision != receipt.Context.ContentRevision)
+                            if (failedRevision != -1 && !receiptRecoveryRequired && failedRevision != receipt.Context.ContentRevision)
                             {
                                 error = null; errorRevision = null;
                             }
@@ -221,7 +226,7 @@ public sealed class ActiveFrameProducer : IAsyncDisposable
     {
         lock (syncRoot)
         {
-            if (stopping || !scheduler.CanAcceptFrames || coordinator.CurrentActiveProfile is not { } active
+            if (stopping || failedRevision == -1 || !scheduler.CanAcceptFrames || coordinator.CurrentActiveProfile is not { } active
                 || active.Context.DeviceKey != deviceKey || active.Context.SessionGeneration != generation
                 || coordinator.ResolveFrameOperation(new(deviceKey, generation, active.Context.OperationId, active.PipelineRevision))
                     is not OperationResult<OperationContext>.Success)

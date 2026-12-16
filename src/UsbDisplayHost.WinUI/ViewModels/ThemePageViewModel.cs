@@ -71,6 +71,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
     [ObservableProperty] private object? selectedTemplatePreview;
     [ObservableProperty] private object? imageTemplatePreview;
     private ThemeContent.Image? imageTemplatePreviewContent;
+    internal AppError? ApplyError { get; private set; }
     [ObservableProperty] private string errorText = string.Empty;
     [ObservableProperty] private string previewErrorText = string.Empty;
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))] private string validationText = string.Empty;
@@ -128,7 +129,20 @@ public sealed partial class ThemePageViewModel : ObservableObject
     public Task<PreviewUpdate> RenderThumbnailAsync(ThemeContent content, SceneCanvas canvas, bool example, CancellationToken token) =>
         preview.RenderThumbnailAsync(content, canvas, example, token);
 
-    public bool IsApplied(ThemeContent content) => coordinator.Current.Streaming != StreamingState.Stopped
+    private enum RefreshFault { None, Reapply, Reconnect }
+    private RefreshFault refreshFault;
+
+    private RefreshFault GetRefreshFault()
+    {
+        if (sessions.CaptureTransport() is not { } transport
+            || transport.DeviceKey != coordinator.Current.DeviceKey
+            || transport.Generation != coordinator.Current.SessionGeneration) { return RefreshFault.None; }
+        if (transport.Producer.FailedRevision == -1) { return RefreshFault.Reconnect; }
+        return !transport.Producer.RequiresReceiptRecovery && coordinator.CurrentActiveProfile is { } active
+            && transport.Producer.FailedRevision == active.PipelineRevision ? RefreshFault.Reapply : RefreshFault.None;
+    }
+
+    public bool IsApplied(ThemeContent content) => refreshFault == RefreshFault.None && coordinator.Current.Streaming != StreamingState.Stopped
         && coordinator.CurrentActiveProfile is { } active
         && active.Context.DeviceKey == coordinator.Current.DeviceKey
         && active.Context.SessionGeneration == coordinator.Current.SessionGeneration
@@ -175,7 +189,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
     }
     private bool lastApplyAvailability;
 
-    private bool IsApplyAvailable => CanApplyContent() && UseDeviceApplication && !sessions.IsBusy
+    private bool IsApplyAvailable => refreshFault != RefreshFault.Reconnect && CanApplyContent() && UseDeviceApplication && !sessions.IsBusy
         && coordinator.Current.PendingOperationId is null && sessions.PendingSave is null;
 
     private bool CanApply() => lastApplyAvailability = IsApplyAvailable;
@@ -183,7 +197,9 @@ public sealed partial class ThemePageViewModel : ObservableObject
     internal void RefreshApplyAvailability()
     {
         // 打开主题可能恰逢状态查询。只在可用性变化时更新，不随每一帧刷新界面。
-        if (lastApplyAvailability == IsApplyAvailable) { return; }
+        var stopped = GetRefreshFault();
+        if (lastApplyAvailability == IsApplyAvailable && refreshFault == stopped) { return; }
+        refreshFault = stopped;
         lastApplyAvailability = IsApplyAvailable;
         OnPropertyChanged(nameof(EditorStatus));
         ApplyCommand.NotifyCanExecuteChanged();
@@ -210,6 +226,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
             previewOutput = output;
             RefreshCanvas();
         }
+        refreshFault = GetRefreshFault();
         SynchronizeActiveContent();
         OnPropertyChanged(nameof(SessionDeviceText));
         OnPropertyChanged(nameof(EditorStatus));
@@ -228,17 +245,26 @@ public sealed partial class ThemePageViewModel : ObservableObject
         var candidate = draft with { DeviceKey = state.DeviceKey, Landscape = previewLandscape };
         AssetReferenceLease? candidateAsset = null;
         bool submitted = false;
+        ApplyError = null;
+        ErrorText = string.Empty;
         IsBusy = true; IsApplying = true;
         try
         {
             if (candidate.Content.GetImageAssetId() is { } id
-                && !TryAcquireReference(id, AssetReferenceOwner.Candidate, out candidateAsset)) { return; }
+                && !TryAcquireReference(id, AssetReferenceOwner.Candidate, out candidateAsset))
+            {
+                ApplicationText = "无法读取素材，请重新导入";
+                return;
+            }
             ApplicationText = "正在发送主题…";
             var samples = metrics.GetSnapshot();
-            ErrorText = string.Empty;
             submitted = true;
             var result = await sessions.ApplyThemeAsync(state.DeviceKey, state.SessionGeneration, candidate, samples, token);
-            if (coordinator.Current.DeviceKey != state.DeviceKey || coordinator.Current.SessionGeneration != state.SessionGeneration) { return; }
+            if (coordinator.Current.DeviceKey != state.DeviceKey || coordinator.Current.SessionGeneration != state.SessionGeneration)
+            {
+                ApplicationText = "设备已切换，应用结果待确认";
+                return;
+            }
             if (result.Attempt?.Result is OperationResult<ThemeApplicationResult>.Success applied)
             {
                 var value = applied.Value;
@@ -256,7 +282,8 @@ public sealed partial class ThemePageViewModel : ObservableObject
             }
             else
             {
-                ApplicationText = "主题未应用，编辑已保留";
+                ApplicationText = result.Attempt?.Result is OperationResult<ThemeApplicationResult>.Unknown
+                    || result.Session is OperationResult<DeviceSnapshot>.Unknown ? "应用结果待确认" : "应用失败，请重试";
                 var error = result.Attempt?.Result switch
                 {
                     OperationResult<ThemeApplicationResult>.Failure failure => failure.Error,
@@ -267,12 +294,12 @@ public sealed partial class ThemePageViewModel : ObservableObject
             }
             if (result.Session is OperationResult<DeviceSnapshot>.Failure failed) { ShowError(failed.Error); }
             else if (result.Session is OperationResult<DeviceSnapshot>.Unknown unknown) { ShowError(unknown.Error); }
-            else if (result.Session is OperationResult<DeviceSnapshot>.Cancelled) { ApplicationText += "。已取消"; }
+            else if (result.Session is OperationResult<DeviceSnapshot>.Cancelled) { ApplicationText = "已取消"; }
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             var report = errorReporter.Report(exception, "ThemeApplyCommand");
-            ApplicationText = submitted ? "应用结果未确认，编辑已保留" : "未受理应用，编辑已保留";
+            ApplicationText = submitted ? "应用结果待确认" : "应用失败，请重试";
             ShowError(new(report.ErrorId, submitted ? "ThemeApplyUnconfirmed" : "ThemeApplyNotAccepted",
                 ApplicationText, submitted ? "请核实发送及保存结果，不直接重复应用" : "请检查输入与诊断"));
         }
@@ -376,6 +403,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
     public Task InitializeAsync()
     {
         if (initialization is not null) { return initialization; }
+        refreshFault = GetRefreshFault();
         SynchronizeActiveContent();
         preview.Request(draft);
         return initialization = Task.CompletedTask;
@@ -479,7 +507,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
         if (update.Error is not null)
         {
             SelectedTemplatePreview = null;
-            PreviewErrorText = $"{update.Error.Reason}。{update.Error.Action}（错误编号：{update.Error.ErrorId}）";
+            PreviewErrorText = "预览失败，请重试";
         }
         else
         {
@@ -506,7 +534,16 @@ public sealed partial class ThemePageViewModel : ObservableObject
             ImageTemplatePreview = null;
         }
     }
-    private void ShowError(AppError error) => ErrorText = $"{error.Reason}。{error.Action}（错误编号：{error.ErrorId}）";
+    private void ShowError(AppError error)
+    {
+        if (IsApplying)
+        {
+            ApplyError = error;
+            if (error.Code == "DeviceJpegDecodeFailed") { ApplicationText = "应用失败，请重试"; }
+            return;
+        }
+        ErrorText = HasApplicationSave ? "保存失败，请重试" : "主题操作失败，请重试";
+    }
     private void Report(Exception exception, string stage)
     {
         var report = errorReporter.Report(exception, stage);

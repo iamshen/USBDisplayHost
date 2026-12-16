@@ -113,7 +113,13 @@ internal sealed class LatestRenderScheduler : IAsyncDisposable
                 draft = null;
             }
         }
-        finally { stopped.TrySetResult(); }
+        finally
+        {
+            try { System.Windows.Threading.Dispatcher.FromThread(Thread.CurrentThread)?.InvokeShutdown(); }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            { errorReporter.Report(exception, "RenderDispatcherShutdown"); }
+            finally { stopped.TrySetResult(); }
+        }
     }
 
     private void Execute(WorkItem work)

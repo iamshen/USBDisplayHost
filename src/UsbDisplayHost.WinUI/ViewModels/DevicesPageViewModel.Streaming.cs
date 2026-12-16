@@ -28,7 +28,7 @@ public sealed partial class DevicesPageViewModel
         { return false; }
         var transfer = sessions.CaptureTransport();
         return transfer is not null && transfer.Transfer.State == FrameTransferState.Ready
-            && !transfer.FrameRate.RequiresRecovery && (action != DeviceAction.Resume || !transfer.Producer.RequiresReceiptRecovery);
+            && !transfer.FrameRate.RequiresRecovery && (action != DeviceAction.Resume || transfer.Producer is { RequiresReceiptRecovery: false, FailedRevision: not -1 });
     }
     public void RefreshStreamingActions()
     { PauseStreamingCommand.NotifyCanExecuteChanged(); ResumeStreamingCommand.NotifyCanExecuteChanged(); StopStreamingCommand.NotifyCanExecuteChanged(); }

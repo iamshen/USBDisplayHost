@@ -170,7 +170,13 @@ public sealed class ThemeSessionPipeline
                     AppError.Create("StreamingSessionBusy", "会话正在操作或关闭，未受理推流变更", "请等待当前操作结束")));
             }
             var active = coordinator.CurrentActiveProfile;
-            if (resume && producer.Current.RequiresReceiptRecovery)
+            var status = producer.Current;
+            if (resume && status.FailedRevision == -1)
+            {
+                return Task.FromResult<OperationResult<DeviceSnapshot>>(new OperationResult<DeviceSnapshot>.Failure(
+                    AppError.Create("StreamingProducerStopped", "画面更新已停止", "请重新连接设备")));
+            }
+            if (resume && status.RequiresReceiptRecovery)
             {
                 return Task.FromResult<OperationResult<DeviceSnapshot>>(new OperationResult<DeviceSnapshot>.Failure(
                     AppError.Create("StreamingReceiptRecoveryRequired", "活动发送收据尚未确认，不能恢复推流", "请完成实际会话恢复，不通过暂停解除未知状态")));

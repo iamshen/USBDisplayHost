@@ -15,6 +15,8 @@
 
 ## WinUI Beta 打包与离屏编码
 
+- 长时间运行后若 DeviceJpegDecode 报 Win32 错误 8，先看堆栈是否停在 Dispatcher 构造。逐帧新建 STA 会反复分配 WPF 窗口资源。复用专用解码线程并保留完整像素校验。恢复首帧失败后，状态采样和亮度操作也要允许空闲通道接收首次应用。复查时对照同一进程的 ApplyContentCompleted、连续 UsbFrameCompleted 和错误日志。
+
 - WinUI 非 MSIX 自包含编译会生成应用 PRI，发布输出可能遗漏。用 `IncludeWinUiResourceIndex` 显式加入发布清单。用 MakePri dump 核对 App、主窗口、五页 XBF，再检查完整 nupkg 中有 `lib/app/UsbDisplayHost.WinUI.pri`。
 - WIC 写 JPEG 时可能吞掉写入预算异常并留下零字节。编码器返回后检查输出长度，再决定成功、降质重试或报告超出预算。用 1 字节预算及正常预览覆盖两类结果。
 - WinUI `ComboBox.SelectedValue` 绑定托管枚举可能让默认值或撤销后的值显示为空。用选项对象同步选中项和枚举值。在实际窗口核对图片适配「完整显示」和设备设置「0°」。

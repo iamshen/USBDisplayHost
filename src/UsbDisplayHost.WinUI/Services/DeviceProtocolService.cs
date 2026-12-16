@@ -27,6 +27,12 @@ public sealed partial class DeviceProtocolService(DeviceCoordinator coordinator,
     public bool HasPendingSave => pendingSave is not null;
     public bool HasPendingResources => pendingHid is not null || pendingTransport is not null || pendingController is not null;
 
+    // 未曾成功应用主题时没有活动帧可恢复，但状态查询和调亮度不能封住首帧入口。
+    // ProtocolControlWork 仍需确认当前会话处于亮屏的主题模式。
+    private bool CanKeepFrameChannelOpen(DeviceSnapshot snapshot) =>
+        snapshot.Streaming == StreamingState.Running ||
+        snapshot.Streaming == StreamingState.Stopped && coordinator.CurrentActiveProfile is null;
+
     public async Task<OperationResult<Unit>> QueryStateAsync(CancellationToken token)
     {
         var current = coordinator.Current;
@@ -36,7 +42,7 @@ public sealed partial class DeviceProtocolService(DeviceCoordinator coordinator,
         { return Failure("StateQueryUnavailable", "当前会话不能开始状态查询"); }
         var result = current.Mode == DeviceMode.Theme
             ? await sessions.ExecuteProtocolAsync(DeviceAction.QueryState, source.ObserveAsync,
-                current.Streaming == StreamingState.Running, false, token)
+                CanKeepFrameChannelOpen(current), false, token)
             : await coordinator.ExecuteAsync(key, current.SessionGeneration, DeviceAction.QueryState, 0,
                 new ProtocolControlWork(source.ObserveAsync, source.DrainAsync), token);
         return result is OperationResult<DeviceSnapshot>.Success ? new OperationResult<Unit>.Success(new()) : Convert(result);
@@ -152,7 +158,7 @@ public sealed partial class DeviceProtocolService(DeviceCoordinator coordinator,
     public async Task<OperationResult<Unit>> SetBrightnessAsync(int value, CancellationToken token)
     {
         if (value is < 0 or > 100 || active is null || pendingSave is not null) { return Failure("BrightnessUnavailable", "亮度无效或上次保存尚待处理"); }
-        bool resume = coordinator.Current.Streaming == StreamingState.Running;
+        bool resume = CanKeepFrameChannelOpen(coordinator.Current);
         var result = await sessions.ExecuteProtocolAsync(DeviceAction.SetBrightness, async (context, cancellation) =>
         {
             var written = await active.SendCommandAsync(AfDisplayCommand.Backlight, (byte)value, context, cancellation);
