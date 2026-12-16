@@ -15,7 +15,8 @@ public sealed partial class ThemePageViewModel
         : coordinator.Current.Power != PowerState.On ? "唤醒设备后可应用"
         : coordinator.Current.Streaming == StreamingState.Paused ? "恢复播放后可应用"
         : !UseDeviceApplication ? "设备暂不可用"
-        : refreshStopped && coordinator.CurrentActiveProfile?.Content == EditorContent ? "画面更新已停止，请重新应用"
+        : refreshFault == RefreshFault.Reconnect ? "画面更新已停止，请重新连接设备"
+        : refreshFault == RefreshFault.Reapply && coordinator.CurrentActiveProfile?.Content == EditorContent ? "画面更新已停止，请重新应用"
         : HasUnsavedExitEdits ? "未保存" : string.Empty;
 
     private void SynchronizeActiveContent()

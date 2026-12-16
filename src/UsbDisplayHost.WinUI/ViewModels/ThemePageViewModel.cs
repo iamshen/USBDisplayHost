@@ -129,15 +129,20 @@ public sealed partial class ThemePageViewModel : ObservableObject
     public Task<PreviewUpdate> RenderThumbnailAsync(ThemeContent content, SceneCanvas canvas, bool example, CancellationToken token) =>
         preview.RenderThumbnailAsync(content, canvas, example, token);
 
-    private bool refreshStopped;
+    private enum RefreshFault { None, Reapply, Reconnect }
+    private RefreshFault refreshFault;
 
-    private bool IsRefreshStopped() =>
-        coordinator.CurrentActiveProfile is { } active
-        && sessions.CaptureTransport() is { Producer.RequiresReceiptRecovery: false } transport
-        && transport.DeviceKey == active.Context.DeviceKey && transport.Generation == active.Context.SessionGeneration
-        && transport.Producer.FailedRevision == active.PipelineRevision;
+    private RefreshFault GetRefreshFault()
+    {
+        if (sessions.CaptureTransport() is not { } transport
+            || transport.DeviceKey != coordinator.Current.DeviceKey
+            || transport.Generation != coordinator.Current.SessionGeneration) { return RefreshFault.None; }
+        if (transport.Producer.FailedRevision == -1) { return RefreshFault.Reconnect; }
+        return !transport.Producer.RequiresReceiptRecovery && coordinator.CurrentActiveProfile is { } active
+            && transport.Producer.FailedRevision == active.PipelineRevision ? RefreshFault.Reapply : RefreshFault.None;
+    }
 
-    public bool IsApplied(ThemeContent content) => !refreshStopped && coordinator.Current.Streaming != StreamingState.Stopped
+    public bool IsApplied(ThemeContent content) => refreshFault == RefreshFault.None && coordinator.Current.Streaming != StreamingState.Stopped
         && coordinator.CurrentActiveProfile is { } active
         && active.Context.DeviceKey == coordinator.Current.DeviceKey
         && active.Context.SessionGeneration == coordinator.Current.SessionGeneration
@@ -184,7 +189,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
     }
     private bool lastApplyAvailability;
 
-    private bool IsApplyAvailable => CanApplyContent() && UseDeviceApplication && !sessions.IsBusy
+    private bool IsApplyAvailable => refreshFault != RefreshFault.Reconnect && CanApplyContent() && UseDeviceApplication && !sessions.IsBusy
         && coordinator.Current.PendingOperationId is null && sessions.PendingSave is null;
 
     private bool CanApply() => lastApplyAvailability = IsApplyAvailable;
@@ -192,9 +197,9 @@ public sealed partial class ThemePageViewModel : ObservableObject
     internal void RefreshApplyAvailability()
     {
         // 打开主题可能恰逢状态查询。只在可用性变化时更新，不随每一帧刷新界面。
-        bool stopped = IsRefreshStopped();
-        if (lastApplyAvailability == IsApplyAvailable && refreshStopped == stopped) { return; }
-        refreshStopped = stopped;
+        var stopped = GetRefreshFault();
+        if (lastApplyAvailability == IsApplyAvailable && refreshFault == stopped) { return; }
+        refreshFault = stopped;
         lastApplyAvailability = IsApplyAvailable;
         OnPropertyChanged(nameof(EditorStatus));
         ApplyCommand.NotifyCanExecuteChanged();
@@ -221,7 +226,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
             previewOutput = output;
             RefreshCanvas();
         }
-        refreshStopped = IsRefreshStopped();
+        refreshFault = GetRefreshFault();
         SynchronizeActiveContent();
         OnPropertyChanged(nameof(SessionDeviceText));
         OnPropertyChanged(nameof(EditorStatus));
@@ -398,7 +403,7 @@ public sealed partial class ThemePageViewModel : ObservableObject
     public Task InitializeAsync()
     {
         if (initialization is not null) { return initialization; }
-        refreshStopped = IsRefreshStopped();
+        refreshFault = GetRefreshFault();
         SynchronizeActiveContent();
         preview.Request(draft);
         return initialization = Task.CompletedTask;
