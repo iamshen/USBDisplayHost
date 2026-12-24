@@ -2,6 +2,8 @@
 
 ## 信息主题采集与渲染
 
+- 豆包工作轨迹只用于判断近期工具活动。窗口标题会随选中对话变化，不能直接用于所有任务。按 .sessions 目录编号匹配聊天 IndexedDB 的会话 name 字段。用同一选中会话比对标题是否相等，再回放缺失、已结束和过期事件。索引格式与压缩会变化，无法识别时保留短编号。
+
 - GPU 显存容量读取 Win32_VideoController.AdapterRAM 时，虚拟显示适配器可能返回 DBNull。先排除空容量，不能确定总量时显示专用用量。通过 Windows 性能计数器和实际画面复核 GPU、显存均有读数。
 - Codex 在 Windows 上持续写入的 rollout 文件，修改时间可能落后于事件时间。多会话动态先查 threads.updated_at，再核对事件时间与结束事件。WorkBuddy 5.13 实测执行时为 working，完成后变为 completed。执行期间 last_activity_at 可能不更新，长任务需核对近期事件。active 包含旧会话，不能直接视作执行中。验证时对照状态和时间，避免记录标题与正文。
 

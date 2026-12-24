@@ -2,7 +2,7 @@
 
 Windows x64 USB 副屏客户端，内置 28 款横竖屏主题，支持实时监测、自由排版和本地视频循环播放。
 
-[下载 v0.2.0 正式版](https://github.com/iamshen/USBDisplayHost/releases/download/v0.2.0/USBDisplayHost-win-x64-Setup.exe)· [更新记录](https://github.com/iamshen/USBDisplayHost/releases) · [反馈问题](https://github.com/iamshen/USBDisplayHost/issues)
+[下载 v0.2.1 正式版](https://github.com/iamshen/USBDisplayHost/releases/download/v0.2.1/USBDisplayHost-win-x64-Setup.exe) · [更新记录](https://github.com/iamshen/USBDisplayHost/releases) · [反馈问题](https://github.com/iamshen/USBDisplayHost/issues)
 
 ![动态主题库，横屏下的九款动态壁纸](docs/images/studio-motion.png)
 
