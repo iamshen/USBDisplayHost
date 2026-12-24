@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using UsbDisplayHost.Core.Themes;
 using UsbDisplayHost.WinUI.ViewModels;
+using UsbDisplayHost.Windows.Components;
 using Windows.System;
 using Windows.Foundation;
 
@@ -55,7 +56,9 @@ public sealed partial class ThemesPage
         RefreshElement();
     }
 
-    private static string ElementLabel(ThemeElement element) => element.IsVideo ? "视频" : ElementLabel(element.Kind);
+    private static string ElementLabel(ThemeElement element) => element.IsVideo ? "视频"
+        : element is { Kind: ThemeElementKind.Custom, Binding: { Source: "builtin.network" or "builtin.gpu" or "builtin.disk" } builtin } ? SourceName(builtin)
+        : element is { Kind: ThemeElementKind.Quota, Binding: { Account.Length: > 0 } key } ? key.Account : ElementLabel(element.Kind);
 
     private static string ElementLabel(ThemeElementKind kind) => kind switch
     {
@@ -97,7 +100,7 @@ public sealed partial class ThemesPage
         SelectionOverlay.Children.Clear();
         PropertyTitle.Text = selected is null ? "" : ElementLabel(selected);
         if (selected is null) { return; }
-        var box = selected.Bounds(CanvasSize);
+        var box = selected.Bounds(CanvasSize, scene?.Backdrop);
         int width = box.Width, height = box.Height;
         bool image = selected.Kind == ThemeElementKind.Image;
         refreshing = true;
@@ -114,6 +117,15 @@ public sealed partial class ThemesPage
             DuplicateButton.IsEnabled = scene!.Elements.Length < ThemeElement.MaximumCount;
             int requiredHeight = selected.Kind switch
             {
+                // 概览时钟、天气、额度和待办使用独立的行高，绘制时按可用高度缩放。
+                ThemeElementKind.Clock or ThemeElementKind.Weather or ThemeElementKind.Quota or ThemeElementKind.Tasks
+                    when scene.Backdrop is ThemeBackdrop.Overview or ThemeBackdrop.Workbench => selected.Kind switch
+                    {
+                        ThemeElementKind.Clock => (int)(selected.FontSize * .84),
+                        ThemeElementKind.Quota => selected.FontSize * 2,
+                        ThemeElementKind.Tasks => selected.FontSize * 3,
+                        _ => selected.FontSize
+                    },
                 ThemeElementKind.Clock when scene.Backdrop == ThemeBackdrop.Pixels && height > width => (int)(selected.FontSize * 2.4),
                 ThemeElementKind.Clock when selected.ShowDate => (int)(selected.FontSize * 1.65),
                 _ when ComponentKey.ChannelFor(selected.Kind) is not null => selected.FontSize * 3,
@@ -130,7 +142,8 @@ public sealed partial class ThemesPage
             ElementFit.SelectedIndex = (int)selected.Fit;
             FontRow.Visibility = ColorRow.Visibility = VisibleWhen(!image);
             SourceButton.Visibility = VisibleWhen(ComponentKey.ChannelFor(selected.Kind) is not null);
-            SourceButton.Content = selected.Binding is { } key ? $"数据源 · {key.Source}" : "数据源 · 未绑定";
+            SourceButton.Content = selected.Binding is { } key
+                ? $"数据源 · {SourceName(key)}" : "选择数据源";
             ElementText.Visibility = VisibleWhen(selected.Kind == ThemeElementKind.Text);
             Clock24Hours.Visibility = VisibleWhen(selected.Kind is ThemeElementKind.Clock or ThemeElementKind.FlipClock);
             ElementFit.Visibility = VisibleWhen(image);
@@ -178,15 +191,68 @@ public sealed partial class ThemesPage
         UpdateElement(fill ? element with { Background = rgb } : element with { Color = rgb });
     }
 
-    private async void OnSourceClick(object sender, RoutedEventArgs args)
+    private static string SourceName(ComponentKey key) => key.Source switch
+    {
+        _ when BuiltInSources.QuotaAgents.TryGetValue(key.Source, out var agentName) => agentName,
+        "builtin.tasks" => "今日待办.md",
+        "builtin.weather" => key.ObjectId,
+        "builtin.github" => "GitHub",
+        "builtin.bili" => "哔哩哔哩",
+        "builtin.activity" => "多智能体动态",
+        "builtin.network" => "实时网速",
+        "builtin.disk" => "系统盘可用",
+        "builtin.gpu" => "GPU 和显存",
+        "builtin.acpi" => "系统温区",
+        _ => key.Source
+    };
+
+    private async void OnSourceClick(object sender, RoutedEventArgs args) => await ChooseSourceAsync();
+
+    private async Task ChooseSourceAsync()
     {
         if (SelectedElement is not { } element || ComponentKey.ChannelFor(element.Kind) is not { } channel) { return; }
-        var bridge = ((App)Application.Current).Bridge;
-        var source = new TextBox { Header = "来源代号", Text = element.Binding?.Source ?? "", MaxLength = 64 };
-        var account = new TextBox { Header = "账户别名", Text = element.Binding?.Account ?? "", MaxLength = 64 };
-        var model = new TextBox { Header = "模型", Text = element.Binding?.Model ?? "", MaxLength = 64,
+        var app = (App)Application.Current;
+        var bridge = app.Bridge;
+        var sources = app.Sources;
+        var original = element.Binding;
+        bool builtIn = original?.Source.StartsWith("builtin.", StringComparison.Ordinal) == true;
+        string[] choices = element.Kind switch
+        {
+            ThemeElementKind.Quota => [.. BuiltInSources.QuotaAgents.Keys],
+            ThemeElementKind.Agent => ["builtin.codex", "builtin.activity"],
+            ThemeElementKind.Usage => ["builtin.codex"],
+            ThemeElementKind.Custom => ["builtin.network", "builtin.gpu", "builtin.disk"],
+            ThemeElementKind.Tasks => ["builtin.tasks"],
+            ThemeElementKind.Weather => ["builtin.weather"],
+            ThemeElementKind.HostTemperature or ThemeElementKind.Sensor => ["builtin.acpi"],
+            ThemeElementKind.Followers => ["builtin.bili", "builtin.github"],
+            ThemeElementKind.Video => ["builtin.bili"],
+            ThemeElementKind.Build => ["builtin.github"],
+            _ => []
+        };
+        var mode = new ComboBox { Header = "接入方式", HorizontalAlignment = HorizontalAlignment.Stretch,
+            Visibility = VisibleWhen(choices.Length > 0) };
+        foreach (string choice in choices)
+        {
+            mode.Items.Add(choice == "builtin.weather" ? "Open-Meteo" : SourceName(new(choice, channel)));
+        }
+        mode.Items.Add("外部推送 · HTTP / MCP");
+        mode.SelectedIndex = original is null ? 0 : builtIn && Array.IndexOf(choices, original.Source) >= 0
+            ? Array.IndexOf(choices, original.Source) : choices.Length;
+        string Provider() => mode.SelectedIndex >= 0 && mode.SelectedIndex < choices.Length ? choices[mode.SelectedIndex] : "";
+        var input = new TextBox { MaxLength = channel == "build.progress" ? 129 : 64, Text = !builtIn ? "" : channel switch
+        {
+            "build.progress" => $"{original!.Account}/{original.ObjectId}",
+            "social.followers" => original!.Account,
+            _ => original!.ObjectId
+        }};
+        var hint = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var external = builtIn ? null : original;
+        var source = new TextBox { Header = "来源代号", Text = external?.Source ?? "", MaxLength = 64 };
+        var account = new TextBox { Header = "账户别名", Text = external?.Account ?? "", MaxLength = 64 };
+        var model = new TextBox { Header = "模型", Text = external?.Model ?? "", MaxLength = 64,
             Visibility = VisibleWhen(channel == "quota.snapshot") };
-        var subject = new TextBox { Header = channel == "video.views" ? "视频 ID" : "对象 ID", Text = element.Binding?.ObjectId ?? "", MaxLength = 64 };
+        var subject = new TextBox { Header = channel == "video.views" ? "视频 ID" : "对象 ID", Text = external?.ObjectId ?? "", MaxLength = 64 };
         var known = new ComboBox { Header = "已授权来源" };
         var periods = new ComboBox { Header = "额度窗口", Visibility = VisibleWhen(element.Kind == ThemeElementKind.Quota) };
         void RefreshPeriods()
@@ -208,7 +274,7 @@ public sealed partial class ThemesPage
         bool needsAccount = channel is "quota.snapshot" or "social.followers" or "video.views";
         bool needsObject = channel == "video.views";
         bool needsPlatform = channel is "social.followers" or "video.views";
-        var platform = new TextBox { Header = "平台", Text = element.Binding?.Platform ?? "", MaxLength = 64 };
+        var platform = new TextBox { Header = "平台", Text = external?.Platform ?? "", MaxLength = 64 };
         var optional = new StackPanel { Spacing = 8 };
         if (!needsAccount) { optional.Children.Add(account); }
         if (!needsObject) { optional.Children.Add(subject); }
@@ -217,7 +283,7 @@ public sealed partial class ThemesPage
         if (needsPlatform) { fields.Children.Add(platform); }
         if (needsAccount) { fields.Children.Add(account); }
         if (needsObject) { fields.Children.Add(subject); }
-        fields.Children.Add(periods);
+
         if (optional.Children.Count > 0)
         {
             fields.Children.Add(new Expander
@@ -227,27 +293,123 @@ public sealed partial class ThemesPage
                 IsExpanded = optional.Children.OfType<TextBox>().Any(box => box.Text.Length > 0)
             });
         }
+        var createTasks = new Button { Content = "在文档中创建今日待办.md" };
+        createTasks.Click += (_, _) =>
+        {
+            try
+            {
+                BuiltInSources.CreateTaskFile();
+                createTasks.Visibility = Visibility.Collapsed;
+                message.Text = "文件已创建。用文本编辑器填写待办并保存后即可显示。";
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            { message.Text = "文件已存在或无法写入，请检查文档目录。"; }
+        };
+        var push = new StackPanel { Spacing = 10, Children =
+        {
+            fields,
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { grant, revoke } },
+            new Expander
+            {
+                Header = "接入信息", HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = new TextBlock
+                {
+                    Text = $"{channel}，{LocalDisplayBridge.Endpoint}，MCP · display.publish",
+                    IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap
+                }
+            }, keyText
+        }};
+        var running = new StackPanel { Spacing = 6 };
+        var management = new Expander { Header = "本次已启用的来源", Content = running,
+            HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var active in sources.Enabled(channel))
+        {
+            string name = active.Source switch
+            {
+                "builtin.codex" => active.ObjectId == "today" ? "Codex 今日用量" : channel == "agent.status" ? "Codex 动态" : "Codex 额度",
+                "builtin.github" when channel == "build.progress" => $"{active.Account}/{active.ObjectId}",
+                _ when BuiltInSources.QuotaAgents.ContainsKey(active.Source) => $"{SourceName(active)} 额度",
+                _ when active.Account.Length > 0 => $"{SourceName(active)} · {active.Account}",
+                _ => SourceName(active)
+            };
+            var stop = new Button { Content = $"停用 {name}" };
+            stop.Click += (_, _) =>
+            {
+                sources.Disable(active);
+                running.Children.Remove(stop);
+                management.Visibility = VisibleWhen(running.Children.Count > 0);
+                message.Text = "已清除读数，所有使用此来源的组件已停止更新。";
+                RefreshPeriods();
+            };
+            running.Children.Add(stop);
+        }
+        management.Visibility = VisibleWhen(running.Children.Count > 0);
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot, RequestedTheme = ElementTheme.Dark, Title = $"{ElementLabel(element)} · 数据源",
             PrimaryButtonText = "绑定", SecondaryButtonText = element.Binding is null ? "" : "解除绑定", CloseButtonText = "关闭",
             Content = new ScrollViewer { Content = new StackPanel { Spacing = 10, Children =
             {
-                fields,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { grant, revoke } },
-                new Expander
-                {
-                    Header = "接入信息", HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Content = new TextBlock
-                    {
-                        Text = $"{channel}\n{Windows.Components.LocalDisplayBridge.Endpoint}\nMCP · display.publish",
-                        IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap
-                    }
-                },
-                message, keyText
+                mode, input, hint, createTasks, push, periods, management, message
             } } }
         };
-        ComponentKey Key() => new(source.Text.Trim(), channel, account.Text.Trim(), model.Text.Trim(), subject.Text.Trim(), platform.Text.Trim());
+        ComponentKey Key()
+        {
+            string value = input.Text.Trim();
+            string[] repo = value.Split('/');
+            return Provider() switch
+            {
+                var id when BuiltInSources.QuotaAgents.ContainsKey(id) && element.Kind == ThemeElementKind.Quota => new(id, channel, BuiltInSources.QuotaAgents[id].Replace(" ", "")),
+                "builtin.codex" => new(Provider(), channel, "Codex", ObjectId: element.Kind == ThemeElementKind.Usage ? "today" : ""),
+                "builtin.weather" => new(Provider(), channel, ObjectId: value),
+                "builtin.github" when channel == "build.progress" => new(Provider(), channel, repo[0], ObjectId: repo.Length == 2 ? repo[1] : ""),
+                "builtin.github" => new(Provider(), channel, value, Platform: "GitHub"),
+                "builtin.bili" when needsObject => new(Provider(), channel, value, ObjectId: value, Platform: "哔哩哔哩"),
+                "builtin.bili" => new(Provider(), channel, value, Platform: "哔哩哔哩"),
+                "builtin.tasks" or "builtin.acpi" or "builtin.network" or "builtin.gpu" or "builtin.disk"
+                    or "builtin.activity" => new(Provider(), channel),
+                _ => new(source.Text.Trim(), channel, account.Text.Trim(), model.Text.Trim(), subject.Text.Trim(), platform.Text.Trim())
+            };
+        }
+        void ChangeMode()
+        {
+            bool auto = Provider() != "";
+            push.Visibility = VisibleWhen(!auto);
+            createTasks.Visibility = VisibleWhen(Provider() == "builtin.tasks" && !System.IO.File.Exists(BuiltInSources.TaskFile));
+            input.Header = Provider() switch
+            {
+                "builtin.weather" => "城市名",
+                "builtin.github" => channel == "build.progress" ? "公开仓库（所有者/仓库名）" : "GitHub 用户名",
+                "builtin.bili" => needsObject ? "视频 BV 号" : "用户 UID",
+                _ => ""
+            };
+            input.PlaceholderText = Provider() == "builtin.weather" ? "例如：深圳市" : "";
+            input.Visibility = VisibleWhen(auto && input.Header is string { Length: > 0 });
+            hint.Text = Provider() switch
+            {
+                var id when BuiltInSources.QuotaAgents.ContainsKey(id) && element.Kind == ThemeElementKind.Quota =>
+                    $"每 5 分钟通过本机 CLI 或登录凭据向对应服务查询 {BuiltInSources.QuotaAgents[id]} 额度。",
+                "builtin.codex" => "读取本机最近写入的 Codex 会话记录，仅显示该会话的动态或今日用量。",
+                "builtin.tasks" => $"读取 {BuiltInSources.TaskFile}，文件需当天更新，每行用 - [ ] 或 - [x] 标记待办。",
+                "builtin.activity" => "读取本机 Codex、Antigravity、WorkBuddy 和豆包工作近期活动，副屏显示会话标题或任务编号。",
+                "builtin.network" => "读取活动网卡收发速率。",
+                "builtin.gpu" => "读取 Windows GPU 引擎负载和专用显存。",
+                "builtin.disk" => "读取 Windows 系统盘可用空间。",
+                "builtin.acpi" => "读取 Windows 提供的首个有效 ACPI 温区，部分电脑不提供此读数。",
+                "builtin.weather" => "向 Open-Meteo 查询城市的首个匹配位置和当前天气。",
+                "builtin.github" => channel == "build.progress" ? "查询 GitHub Actions 最近一次运行。" : "查询 GitHub 公开粉丝数。",
+                "builtin.bili" => "查询哔哩哔哩公开数据，平台可能限制访问。",
+                _ when element.Kind == ThemeElementKind.DeviceTemperature => "未绑定时使用设备读回。也可由外部传感器推送副屏温度。",
+                _ => ""
+            };
+            if (auto) { hint.Text += " 启用后持续刷新至停用或退出。"; }
+            hint.Visibility = VisibleWhen(hint.Text.Length > 0);
+            dialog.PrimaryButtonText = Provider() == "builtin.weather" && sources.Enabled(channel).Contains(Key())
+                ? "立即刷新" : auto ? "启用并绑定" : "绑定";
+            message.Text = "";
+            RefreshPeriods();
+        }
+
         void Refresh()
         {
             var sources = bridge.Sources(channel);
@@ -257,13 +419,20 @@ public sealed partial class ThemesPage
             RefreshPeriods();
             bool enabled = bridge.Authorized(Key().Source, channel);
             revoke.Visibility = VisibleWhen(enabled);
-            grant.IsEnabled = ComponentKey.ValidAlias(Key().Source) && !enabled;
+            grant.IsEnabled = ComponentKey.ValidAlias(Key().Source) && !Key().Source.StartsWith("builtin.", StringComparison.Ordinal) && !enabled;
             grant.Visibility = VisibleWhen(!enabled);
             grant.Content = "授权本机写入";
             message.Text = string.Empty;
             keyText.Text = "";
             keyText.Visibility = Visibility.Collapsed;
         }
+        input.TextChanged += (_, _) =>
+        {
+            if (Provider() == "builtin.weather")
+            { dialog.PrimaryButtonText = sources.Enabled(channel).Contains(Key()) ? "立即刷新" : "启用并绑定"; }
+        };
+        mode.SelectionChanged += (_, _) => { input.Text = ""; ChangeMode(); Refresh(); };
+        ChangeMode();
         Refresh();
         known.SelectionChanged += (_, _) =>
         {
@@ -294,12 +463,27 @@ public sealed partial class ThemesPage
         };
         dialog.PrimaryButtonClick += (_, e) =>
         {
-            if (!Key().IsValid() || needsPlatform && Key().Platform.Length == 0)
+            if (Provider() != "")
+            {
+                var key = Key();
+                if (!key.IsValid() || key.Account is "." or ".." || key.ObjectId is "." or ".."
+                    || channel is "weather.now" or "build.progress" && key.ObjectId.Length == 0
+                    || channel == "build.progress" && key.Account.Length == 0
+                    || key.Source == "builtin.bili" && (needsObject ? !key.ObjectId.StartsWith("BV", StringComparison.Ordinal)
+                        : !key.Account.All(char.IsAsciiDigit)))
+                {
+                    e.Cancel = true;
+                    message.Text = $"请检查{input.Header}。";
+                }
+                return;
+            }
+            if (!Key().IsValid() || Key().Source.StartsWith("builtin.", StringComparison.Ordinal) || needsPlatform && Key().Platform.Length == 0)
             {
                 e.Cancel = true;
                 message.Text = Key() switch
                 {
                     { Source.Length: 0 } => "请填写来源代号。",
+                    var reserved when reserved.Source.StartsWith("builtin.", StringComparison.Ordinal) => "builtin. 前缀仅用于内置来源。",
                     { Platform.Length: 0 } when needsPlatform => "请填写平台。",
                     { Account.Length: 0 } when needsAccount => "请填写账户别名。",
                     { ObjectId.Length: 0 } when needsObject => "请填写视频 ID。",
@@ -310,6 +494,7 @@ public sealed partial class ThemesPage
         var result = await dialog.ShowAsync();
         if (result != ContentDialogResult.None && SelectedElement == element)
         {
+            if (result == ContentDialogResult.Primary && Provider() != "") { sources.Enable(Key()); }
             UpdateElement(element with
             {
                 Binding = result == ContentDialogResult.Primary ? Key() : null,
@@ -516,7 +701,7 @@ public sealed partial class ThemesPage
     private (int X, int Y) HitHandle(Point point)
     {
         if (SelectedElement is not { } selected) { return default; }
-        var box = selected.Bounds(CanvasSize);
+        var box = selected.Bounds(CanvasSize, scene?.Backdrop);
         double threshold = Grip;
         for (int x = -1; x <= 1; x++)
         for (int y = -1; y <= 1; y++)
@@ -537,7 +722,7 @@ public sealed partial class ThemesPage
         for (int i = current.Elements.Length - 1; hit < 0 && i >= 0; i--)
         {
             var element = current.Elements[i];
-            var box = element.Bounds(CanvasSize);
+            var box = element.Bounds(CanvasSize, scene?.Backdrop);
             if (new Rect(box.X, box.Y, box.Width, box.Height).Contains(point))
             {
                 hit = i;
@@ -589,7 +774,7 @@ public sealed partial class ThemesPage
         double dy = point.Y - dragOrigin.Y;
         if (!dragMoved && Math.Abs(dx) + Math.Abs(dy) < 5) { return; }
         dragMoved = true;
-        var box = origin.Bounds(CanvasSize);
+        var box = origin.Bounds(CanvasSize, scene?.Backdrop);
         int x = (int)Math.Round(dx), y = (int)Math.Round(dy);
         if (handle == default)
         {
@@ -651,7 +836,7 @@ public sealed partial class ThemesPage
             VirtualKey.Up => (0, -1), VirtualKey.Down => (0, 1), _ => (0, 0)
         };
         if (dx == 0 && dy == 0) { return; }
-        var box = element.Bounds(CanvasSize);
+        var box = element.Bounds(CanvasSize, scene?.Backdrop);
         int step = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift)
             .HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down) ? 10 : 1;
         UpdateElement(element.WithBounds(box with

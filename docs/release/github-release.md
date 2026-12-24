@@ -1,19 +1,17 @@
 # WinUI 打包与应用更新
 
-唯一客户端为 UsbDisplayHost.WinUI。使用 Windows x64 自包含构建，安装身份为 USBDisplayHost.Beta，更新通道为 win-x64-beta。版本读取 src/UsbDisplayHost.WinUI/UsbDisplayHost.WinUI.csproj 中的 Version。已安装的历史正式版及其数据不会被自动替换。
+正式版采用 USBDisplayHost 身份和 win-x64 通道，沿用 %LOCALAPPDATA%\UsbDisplayHost.Data。Beta 使用 USBDisplayHost.Beta、win-x64-beta 和独立的 UsbDisplayHost.Beta.Data 目录。切换通道前请退出占用副屏的客户端。
 
 ## 用户操作
 
-从 [Releases](https://github.com/iamshen/USBDisplayHost/releases) 选择匹配版本的 WinUI Beta Setup。安装或升级前保存编辑并退出应用。配置和日志保存在 %LOCALAPPDATA%\UsbDisplayHost.Beta.Data。
-
-源码构建和便携版不支持应用内更新。安装版只有在打包时通过 -BetaUpdateRepository 指定独立更新仓库后才能检查该源。检查不自动下载，下载不自动安装。更新交接前关闭设备与发现句柄，交接期间跳过模式切换。
+从 [Releases](https://github.com/iamshen/USBDisplayHost/releases) 下载对应通道的 Setup。升级前保存编辑并退出应用。正式安装版从本仓库检查更新。Beta 需在打包时通过 -BetaUpdateRepository 指定独立仓库。源码构建和便携版不支持应用内更新。检查不会自动下载，下载不会自动安装。
 
 ## 构建和发布
 
 - ./build.ps1 -Action Build 执行锁定还原与 Release 构建。
-- ./build.ps1 -Action Publish 输出到 .artifacts/publish/win-x64-beta/。
-- ./build.ps1 -Action Package 生成安装包、更新索引和 SHA256SUMS.txt，位于 .artifacts/installers/win-x64-beta/对应版本/。打包不会启动应用。
-- 主分支推送生成安装包。与工程版本完全一致的 0.x.y-beta.N 标签触发 GitHub 预发布，先上传到草稿，再公开。发布前核对版本和目标提交，禁止覆盖已有版本。
+- ./build.ps1 -Action Publish 输出到 .artifacts/publish/win-x64/。
+- ./build.ps1 -Action Package 在 .artifacts/installers/win-x64/对应版本/ 生成安装包、更新索引和 SHA256SUMS.txt。打包不会启动应用。Beta 另传 -BetaVersion 0.2.1-beta.1，输出通道改为 win-x64-beta。
+- 主分支推送生成正式版安装包。核对 WinUI 工程版本和合并提交，准备 docs/release/v版本号.md 后推送相同版本的 vX.Y.Z 标签。工作流把文件上传到草稿后公开发布。禁止覆盖已有版本。
 
 ## 交付边界
 

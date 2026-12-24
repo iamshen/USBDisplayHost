@@ -1,8 +1,8 @@
 # USB Display
 
-Windows x64 USB 副屏客户端，内置 26 款横竖屏主题，支持实时监测、自由排版和本地视频循环播放。
+Windows x64 USB 副屏客户端，内置 28 款横竖屏主题，支持实时监测、自由排版和本地视频循环播放。
 
-[下载 Beta 9 安装包](https://github.com/iamshen/USBDisplayHost/releases/download/0.2.0-beta.9/USBDisplayHost.Beta-win-x64-beta-Setup.exe) · [更新记录](https://github.com/iamshen/USBDisplayHost/releases) · [反馈问题](https://github.com/iamshen/USBDisplayHost/issues)
+[下载 v0.2.0 正式版](https://github.com/iamshen/USBDisplayHost/releases/download/v0.2.0/USBDisplayHost-win-x64-Setup.exe)· [更新记录](https://github.com/iamshen/USBDisplayHost/releases) · [反馈问题](https://github.com/iamshen/USBDisplayHost/issues)
 
 ![动态主题库，横屏下的九款动态壁纸](docs/images/studio-motion.png)
 
@@ -19,7 +19,7 @@ Windows x64 USB 副屏客户端，内置 26 款横竖屏主题，支持实时监
 
 ## 从源码运行
 
-安装 [global.json](global.json) 指定的 .NET SDK，在 Windows PowerShell 中执行以下命令。
+安装 [global.json](global.json) 指定的 .NET SDK、Git 和 Go（1.27.3 或允许自动获取该工具链）。首次构建 WinUI 会下载固定版本的 [Cove](https://github.com/murongg/cove/tree/b6899130750c553d02b74e67cd14a56b7bc8564e) 及其 Go 模块，编译随应用分发的 AgentQuota.exe。使用应用无需安装 Go 或 Cove。在 Windows PowerShell 中执行以下命令。
 
 ```powershell
 ./build.ps1 -Action Build

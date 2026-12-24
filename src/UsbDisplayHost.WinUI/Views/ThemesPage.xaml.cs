@@ -390,7 +390,7 @@ public sealed partial class ThemesPage : UserControl
             }
             button.Click += async (_, _) => await OpenAsync(position);
             edit.Click += async (_, _) => await OpenAsync(position);
-            apply.Click += async (_, _) => await ApplyCardAsync(item);
+            apply.Click += async (_, _) => await ApplyCardAsync(item, position);
             tile.PointerEntered += (_, _) => { over = true; Refresh(); };
             tile.PointerExited += (_, _) => { over = false; Refresh(); };
             tile.GotFocus += (_, _) => Refresh();
@@ -425,9 +425,18 @@ public sealed partial class ThemesPage : UserControl
         return button;
     }
 
-    private async Task ApplyCardAsync(GalleryItem item)
+    private async Task ApplyCardAsync(GalleryItem item, int position)
     {
         if (viewModel is not { } model || !model.ApplyCommand.CanExecute(null) || model.IsApplied(item.Content)) { return; }
+        if (item.Content is ThemeContent.Scene { Elements: [{ Kind: ThemeElementKind.Weather } weather] }
+            && (weather.Binding is null || weather.Binding is { Source: "builtin.weather" } key
+                && !((App)Application.Current).Sources.Enabled(key.Channel).Contains(key)))
+        {
+            await OpenAsync(position);
+            if (editing && openedItem == item && SelectedElement?.Kind == ThemeElementKind.Weather)
+            { await ChooseSourceAsync(); }
+            return;
+        }
         if (!model.SetEditorContent(item.Content)) { LibraryStatus.Text = model.ErrorText; return; }
         model.MarkLocallySaved(item.Content);
         await model.ApplyCommand.ExecuteAsync(null);
@@ -474,6 +483,25 @@ public sealed partial class ThemesPage : UserControl
             EditorTitle.Text = item.Name;
             SelectElement(next.Elements.IsEmpty ? -1 : 0, rebuild: true);
             SetEditorVisible(true);
+            if (next.Backdrop is ThemeBackdrop.Overview or ThemeBackdrop.Workbench && item.SavedId is null)
+            {
+                var sources = ((App)Application.Current).Sources;
+                var keys = next.Elements.Select(e => e.Binding).OfType<ComponentKey>()
+                    .Where(k => !sources.Enabled(k.Channel).Contains(k)).ToArray();
+                if (keys.Length > 0)
+                {
+                    var prompt = new ContentDialog
+                    {
+                        XamlRoot = XamlRoot, RequestedTheme = ElementTheme.Dark, Title = "启用工作概览数据？",
+                        Content = next.Backdrop == ThemeBackdrop.Workbench
+                            ? "查询 Codex 和 Antigravity 额度、深圳天气和主机指标，读取今日待办和本机智能体活动。副屏会显示会话标题和待办内容。持续刷新至停用或退出。"
+                            : "使用本机登录状态查询 Codex 和 Antigravity 额度，向 Open-Meteo 查询深圳天气，读取文档中的今日待办.md。启用后持续刷新至停用或退出。",
+                        PrimaryButtonText = "启用", CloseButtonText = "分别设置", DefaultButton = ContentDialogButton.Close
+                    };
+                    if (await prompt.ShowAsync() == ContentDialogResult.Primary)
+                    { foreach (var key in keys) { sources.Enable(key); } }
+                }
+            }
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

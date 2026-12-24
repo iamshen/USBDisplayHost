@@ -26,7 +26,7 @@ public sealed class LocalDisplayBridge(ComponentData data) : IDisposable
 
     public string Authorize(string source, string channel)
     {
-        if (!ComponentKey.ValidAlias(source) || !Enum.GetValues<ThemeElementKind>().Any(k => ComponentKey.ChannelFor(k) == channel))
+        if (source.StartsWith("builtin.", StringComparison.Ordinal) || !ComponentKey.ValidAlias(source) || !Enum.GetValues<ThemeElementKind>().Any(k => ComponentKey.ChannelFor(k) == channel))
         { throw new ArgumentException("请检查来源代号与通道。"); }
         lock (sync)
         {

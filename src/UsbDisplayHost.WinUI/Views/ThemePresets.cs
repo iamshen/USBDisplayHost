@@ -23,9 +23,57 @@ internal static class ThemePresets
         new(name, 1, new ThemeContent.Scene(backdrop, background, null,
             [Layer(kind, 112, color, H(34, 16, 1532, 568), V(15, 85, 570, 1430), name)]).Upgrade());
 
+    private static ThemePreset Overview()
+    {
+        static LayerBox Tall(int x, int y, int w, int h) => new(x, y, w, h, 1080, 1920);
+        var accent = new RgbColor(103, 228, 201);
+        return new("工作概览", 1, new ThemeContent.Scene(ThemeBackdrop.Overview, new(10, 17, 28), null,
+        [
+            Layer(ThemeElementKind.Clock, 112, White, OverviewLayout.Clock, Tall(60, 32, 370, 155)),
+            Layer(ThemeElementKind.Date, 36, White, OverviewLayout.Date, Tall(660, 52, 355, 120)),
+            Layer(ThemeElementKind.Weather, 84, White, OverviewLayout.Weather, Tall(60, 188, 960, 155))
+                with { Binding = new("builtin.weather", "weather.now", ObjectId: "深圳") },
+            Layer(ThemeElementKind.Quota, 42, accent, OverviewLayout.FirstQuota, Tall(90, 492, 900, 166))
+                with { Binding = new("builtin.codex", "quota.snapshot", "Codex") },
+            Layer(ThemeElementKind.Quota, 42, accent, OverviewLayout.SecondQuota, Tall(90, 685, 900, 435))
+                with { Binding = new("builtin.antigravity", "quota.snapshot", "Antigravity") },
+            Layer(ThemeElementKind.Tasks, 40, accent, OverviewLayout.Tasks, Tall(90, 1205, 900, 355))
+                with { Binding = new("builtin.tasks", "tasks.today") },
+            Layer(ThemeElementKind.CpuUsage, 42, new(131, 183, 255), OverviewLayout.Cpu, Tall(90, 1700, 900, 78)),
+            Layer(ThemeElementKind.MemoryUsage, 42, accent, OverviewLayout.Memory, Tall(90, 1788, 900, 78))
+        ]).Upgrade());
+    }
+
+    private static ThemePreset Workbench()
+    {
+        static ThemeElement Bound(ThemeElementKind kind, int size, RgbColor ink, LayerBox wide, LayerBox tall,
+            string source, string account = "", string city = "") =>
+            Layer(kind, size, ink, wide, tall) with { Binding = new(source, ComponentKey.ChannelFor(kind)!, account, ObjectId: city) };
+        var mint = new RgbColor(103, 228, 201);
+        var blue = new RgbColor(131, 183, 255);
+        return new("工作概览 · 三列", 1, new ThemeContent.Scene(ThemeBackdrop.Workbench, new(10, 17, 28), null,
+        [
+            Layer(ThemeElementKind.Clock, 80, White, H(30, 3, 220, 100), V(24, 2, 244, 102)),
+            Layer(ThemeElementKind.Date, 30, White, H(265, 12, 210, 82), V(356, 8, 222, 90)),
+            Bound(ThemeElementKind.Custom, 43, mint, H(567, 6, 514, 92), V(30, 190, 540, 76), "builtin.network"),
+            Bound(ThemeElementKind.Weather, 55, White, H(1088, 3, 482, 100), V(20, 97, 550, 90), "builtin.weather", city: "深圳"),
+            Bound(ThemeElementKind.Quota, 38, mint, H(40, 174, 636, 100), V(32, 323, 536, 92), "builtin.codex", "Codex"),
+            Bound(ThemeElementKind.Quota, 38, mint, H(40, 290, 636, 288), V(32, 430, 536, 260), "builtin.antigravity", "Antigravity"),
+            Bound(ThemeElementKind.Tasks, 31, mint, H(740, 125, 416, 170), V(32, 734, 536, 184), "builtin.tasks"),
+            Bound(ThemeElementKind.Agent, 28, mint, H(740, 332, 416, 242), V(32, 962, 536, 224), "builtin.activity"),
+            Layer(ThemeElementKind.CpuUsage, 33, blue, H(1218, 183, 342, 60), V(32, 1268, 536, 52)),
+            Layer(ThemeElementKind.MemoryUsage, 33, mint, H(1218, 244, 342, 60), V(32, 1320, 536, 52)),
+            Bound(ThemeElementKind.Custom, 33, mint, H(1218, 305, 342, 122), V(32, 1372, 536, 104), "builtin.gpu"),
+            Bound(ThemeElementKind.Sensor, 30, White, H(1218, 450, 342, 62), V(32, 1480, 536, 50), "builtin.acpi"),
+            Bound(ThemeElementKind.Custom, 30, White, H(1218, 515, 342, 62), V(32, 1530, 536, 50), "builtin.disk")
+        ]).Upgrade());
+    }
+
     public static IReadOnlyList<ThemePreset> All { get; } =
     [
-        Info("AI 剩余额度", ThemeElementKind.Quota, new(26, 19, 47), new(255, 183, 94)),
+        Workbench(),
+        Overview(),
+        Info("AI 剩余额度", ThemeElementKind.Quota, new(12, 23, 35), new(107, 235, 207)),
         Info("智能体动态", ThemeElementKind.Agent, new(15, 23, 22), new(197, 247, 103)),
         Info("今日 Token 用量", ThemeElementKind.Usage, new(26, 19, 47), White),
         Info("今日待办", ThemeElementKind.Tasks, new(241, 238, 229), Blue),
