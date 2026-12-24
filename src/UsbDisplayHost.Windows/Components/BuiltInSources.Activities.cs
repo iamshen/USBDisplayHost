@@ -187,9 +187,17 @@ public sealed partial class BuiltInSources
             .Select(r => r with { LocalIcon = InstalledIcon(r.Agent) }).ToImmutableArray();
         string status = failed.Count > 0 ? string.Join("、", failed.Distinct()) + " 读取失败"
             : available == 0 ? "未找到本机会话" : "暂无活跃任务";
-        return new(key, DateTimeOffset.Now, 20, selected.IsEmpty ? [status] : [.. selected.Select(r => r.Title)], [])
+        return new(key, DateTimeOffset.Now, 20, selected.IsEmpty ? [status] : [.. selected.Select(r => $"{r.Agent} · {StateLabel(r.State)} · {r.Title}")], [])
         { Activities = selected };
     }
+
+    private static string StateLabel(ActivityState state) => state switch
+    {
+        ActivityState.Waiting => "待确认",
+        ActivityState.Error => "异常",
+        ActivityState.Running => "执行中",
+        _ => "近期活动"
+    };
 
     private static DateTimeOffset? WorkBuddyEvent(string home, string id)
     {

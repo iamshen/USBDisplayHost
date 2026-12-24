@@ -62,13 +62,16 @@ internal sealed partial class ScenePainter
             var box = new LayerBox(x, y, w, h, tall ? 1080 : 1920, tall ? 1920 : 1080).On(canvas);
             double scale = (double)box.Width / w;
             double pad = 48 * scale;
-            dc.DrawRoundedRectangle(panel, null, new Rect(box.X, box.Y, box.Width, box.Height), 36 * scale, 36 * scale);
+            // 竖屏图层按画幅比例定位中心，面板上下边界也要跟随画幅。
+            double vertical = tall ? bounds.Height / 1920 : scale;
+            double panelTop = tall ? y * vertical : box.Y;
+            dc.DrawRoundedRectangle(panel, null, new Rect(box.X, panelTop, box.Width, tall ? h * vertical : box.Height), 36 * scale, 36 * scale);
             if (title.Length == 0) { return; }
-            double top = box.Y + (tall ? 56 : 68) * scale;
+            double top = panelTop + (tall ? 56 : 68) * vertical;
             OverviewText(dc, title, box.X + pad, top, 40 * scale, box.Width * .6, OverviewWhite, bold: true);
             if (!quota) { return; }
             OverviewText(dc, "重置时间", box.X + box.Width - pad, top, 27 * scale, box.Width * .3, OverviewSecondary, true);
-            dc.DrawRectangle(OverviewTrack, null, new Rect(box.X + pad, box.Y + (tall ? 293 : 306) * scale,
+            dc.DrawRectangle(OverviewTrack, null, new Rect(box.X + pad, panelTop + (tall ? 293 : 306) * vertical,
                 box.Width - pad * 2, 2 * scale));
         }
         if (tall)
@@ -171,7 +174,8 @@ internal sealed partial class ScenePainter
                     Text(lines[0], 1, .106, font * .75, .49, color, true);
                     OverviewBar(dc, 0, h * .267, w, h * .025, total > 0 ? 100d * done / total : 0, color);
                     skip = 1;
-                    if (done == total) { Text(total == 0 ? "暂无待办" : "全部完成", 0, .51, font * .84, 1, OverviewSecondary); }
+                    if (done == total) { Text(total == 0 ? "暂无待办" : "全部完成", 0, .51, font * .84, 1, OverviewSecondary); return true; }
+                    lines = [.. lines.Where(line => !line.StartsWith("✓ ", StringComparison.Ordinal))];
                 }
             }
             for (int i = 0; i < 3 && i + skip < lines.Length; i++)
