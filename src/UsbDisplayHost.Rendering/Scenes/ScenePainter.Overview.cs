@@ -164,14 +164,16 @@ internal sealed partial class ScenePainter
         {
             var lines = example ? new[] { "已完成 2 / 5", "○ 确认主题布局", "○ 整理发布清单", "○ 检查开发环境" } : data.Lines.ToArray();
             font = Math.Min(font, h * (three ? .185 : wide ? .132 : .11));
-            Text("今日待办", 0, .106, font, .47, OverviewWhite, bold: true);
+            bool expired = !example && data.Stale && lines.Length > 0;
+            Text(expired ? $"今日待办 · {lines[0]}" : "今日待办", 0, .106, font, expired ? .66 : .47, OverviewWhite, bold: true);
+            if (expired) { lines = lines[1..]; }
             int skip = 0;
             if (lines.Length > 0 && lines[0].StartsWith("已完成 ", StringComparison.Ordinal))
             {
                 var counts = lines[0][4..].Split('/');
                 if (counts.Length == 2 && int.TryParse(counts[0], out int done) && int.TryParse(counts[1], out int total))
                 {
-                    Text(lines[0], 1, .106, font * .75, .49, color, true);
+                    Text(lines[0], 1, .106, font * .75, expired ? .32 : .49, color, true);
                     OverviewBar(dc, 0, h * .267, w, h * .025, total > 0 ? 100d * done / total : 0, color);
                     skip = 1;
                     if (done == total) { Text(total == 0 ? "暂无待办" : "全部完成", 0, .51, font * .84, 1, OverviewSecondary); return true; }
