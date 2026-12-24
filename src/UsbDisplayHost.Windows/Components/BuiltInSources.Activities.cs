@@ -179,7 +179,7 @@ public sealed partial class BuiltInSources
                     var last = Tail(file.FullName, 131072).LastOrDefault();
                     if (Field(last, "role") == "tool" || Field(last, "role") == "assistant" &&
                         last.TryGetProperty("tool_calls", out var calls) && calls.ValueKind == JsonValueKind.Array && calls.GetArrayLength() > 0)
-                    { Add("DoubaoWork", "豆包工作 · " + id[^6..], ActivityState.Recent, file.LastWriteTimeUtc); break; }
+                    { Add("DoubaoWork", DoubaoTitle(id, token) ?? "豆包工作 · " + id[^6..], ActivityState.Recent, file.LastWriteTimeUtc); break; }
                 }
             }
         });
