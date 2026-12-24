@@ -53,6 +53,8 @@ public sealed partial class BuiltInSources
             int name = header.IndexOf("\u0004name"u8);
             if (name < 0 || header[..name].IndexOf("creator"u8) < 0) { continue; }
             var field = record[(name + 5)..];
+            // V8 可能在双字节字符串标记前补一个零字节。
+            if (field is [0, 0x63, ..]) { field = field[1..]; }
             if (field.Length < 3 || field[0] is not (0x63 or 0x22)) { continue; }
             int length = field[1], offset = 2;
             if (length >= 128)
