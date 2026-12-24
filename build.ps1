@@ -3,13 +3,14 @@ param(
     [ValidateSet('Restore', 'Build', 'Publish', 'Package')]
     [string]$Action = 'Build',
     [string]$PackageCache,
+    [string]$BetaVersion,
     [string]$BetaUpdateRepository
 )
 
 $ErrorActionPreference = 'Stop'
 $betaArguments = @()
 if ($BetaUpdateRepository) {
-    if ($Action -notin 'Publish', 'Package' -or
+    if (!$BetaVersion -or $Action -notin 'Publish', 'Package' -or
         $BetaUpdateRepository -cnotmatch '\A[A-Za-z0-9-]+/(?!\.{1,2}\z)[A-Za-z0-9_.-]+\z' -or
         $BetaUpdateRepository -ieq 'iamshen/USBDisplayHost') {
         throw 'BetaUpdateRepository 只用于 Beta 发布或打包，须指定独立的 GitHub 仓库（owner/repository）。'
@@ -19,12 +20,19 @@ if ($BetaUpdateRepository) {
 $projectName = 'UsbDisplayHost.WinUI'
 $projectPath = Join-Path $PSScriptRoot "src/$projectName/$projectName.csproj"
 [xml]$buildProperties = Get-Content -LiteralPath $projectPath -Raw
-$version = [string]$buildProperties.Project.PropertyGroup.Version
-$versionPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-beta\.[1-9]\d*$'
-if ($version -cnotmatch $versionPattern) { throw "版本 $version 不符合 Beta 通道的格式" }
-$packageChannel = 'win-x64-beta'
-$packId = 'USBDisplayHost.Beta'
-$packTitle = 'USB Display Beta'
+$version = [string]$buildProperties.Project.PropertyGroup[0].Version
+if ($version -cnotmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw "无效正式版本 $version" }
+$packageChannel = 'win-x64'
+$packId = 'USBDisplayHost'
+$packTitle = 'USB Display'
+if ($BetaVersion) {
+    if ($BetaVersion -cnotmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-beta\.[1-9]\d*$') { throw "无效 Beta 版本 $BetaVersion" }
+    $version = $BetaVersion
+    $packageChannel = 'win-x64-beta'
+    $packId = 'USBDisplayHost.Beta'
+    $packTitle = 'USB Display Beta'
+    $betaArguments += "-p:BetaVersion=$version"
+}
 $solutionPath = Join-Path $PSScriptRoot 'UsbDisplayHost.slnx'
 $packageArguments = @()
 if ($PackageCache) {
@@ -43,10 +51,10 @@ Push-Location $PSScriptRoot
 try {
     switch ($Action) {
         'Restore' {
-            Invoke-DotNet (@('restore', $solutionPath, '--locked-mode') + $packageArguments)
+            Invoke-DotNet (@('restore', $solutionPath, '--locked-mode') + $packageArguments + $betaArguments)
         }
         'Build' {
-            Invoke-DotNet (@('build', $solutionPath, '-c', 'Release', '-p:RestoreLockedMode=true') + $packageArguments)
+            Invoke-DotNet (@('build', $solutionPath, '-c', 'Release', '-p:RestoreLockedMode=true') + $packageArguments + $betaArguments)
         }
         { $_ -in 'Publish', 'Package' } {
             $artifactRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '.artifacts'))

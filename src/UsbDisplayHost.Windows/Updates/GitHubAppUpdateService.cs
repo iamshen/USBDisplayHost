@@ -33,8 +33,8 @@ public sealed class GitHubAppUpdateService : IAppUpdateService
     private UpdateInfo? target;
     private AppUpdateSnapshot snapshot;
 
-    public GitHubAppUpdateService(ApplicationDataPaths paths, IDiagnosticService diagnostics)
-        : this(paths, diagnostics, Stable, updatesEnabled: true, repositoryUrl: RepositoryUrl)
+    public GitHubAppUpdateService(ApplicationDataPaths paths, IDiagnosticService diagnostics, bool updatesEnabled = true)
+        : this(paths, diagnostics, Stable, updatesEnabled, repositoryUrl: RepositoryUrl)
     {
     }
 

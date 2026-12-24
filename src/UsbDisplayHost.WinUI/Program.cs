@@ -13,8 +13,13 @@ namespace UsbDisplayHost.WinUI;
 
 internal static class Program
 {
+#if BETA_CHANNEL
     public const string ProductId = GitHubAppUpdateService.BetaProductId;
     public const string ProductName = "USB Display Beta";
+#else
+    public const string ProductId = "USBDisplayHost";
+    public const string ProductName = "USB Display";
+#endif
     public const string ExecutableName = "UsbDisplayHost.WinUI.exe";
     private const string UiOnlyInstanceId = ProductId + ".UiOnly";
 
@@ -42,8 +47,8 @@ internal static class Program
 
             string dataRoot = uiOnly
                 ? Environment.GetEnvironmentVariable("USB_DISPLAY_HOST_UI_ONLY_DATA_ROOT")
-                    ?? Path.Combine(Path.GetTempPath(), "UsbDisplayHost.Beta.UiOnly", Guid.NewGuid().ToString("N"))
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UsbDisplayHost.Beta.Data");
+                    ?? Path.Combine(Path.GetTempPath(), UiOnlyInstanceId, Guid.NewGuid().ToString("N"))
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductId + ".Data");
             var paths = new ApplicationDataPaths(dataRoot);
             string? version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
                 ?.InformationalVersion.Split('+')[0];
@@ -52,7 +57,7 @@ internal static class Program
             if (!instance.IsOwner)
             {
                 if (instance.ActivateExistingAsync().GetAwaiter().GetResult()) { return 0; }
-                ShowMessage("USB Display Beta 已在运行，暂时无法打开窗口。请从托盘打开或稍后重试。");
+                ShowMessage($"{ProductName} 已在运行，暂时无法打开窗口。请从托盘打开或稍后重试。");
                 return 1;
             }
 

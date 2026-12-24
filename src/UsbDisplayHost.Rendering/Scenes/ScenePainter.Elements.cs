@@ -32,7 +32,7 @@ internal sealed partial class ScenePainter
         else { DrawBackdrop(drawing, scene, bounds); }
         foreach (var element in scene.Elements)
         {
-            var box = element.Bounds(canvas);
+            var box = element.Bounds(canvas, scene.Backdrop);
             drawing.PushTransform(new TranslateTransform(box.X, box.Y));
             var area = new Rect(0, 0, box.Width, box.Height);
             drawing.PushClip(new RectangleGeometry(area));
@@ -60,6 +60,8 @@ internal sealed partial class ScenePainter
             _ => Brush(scene.Background)
         };
         drawing.DrawRectangle(backdrop, null, bounds);
+        if (scene.Backdrop == ThemeBackdrop.Workbench) { DrawWorkbenchPanels(drawing, bounds); return; }
+        if (scene.Backdrop == ThemeBackdrop.Overview) { DrawOverviewPanels(drawing, bounds); return; }
         if (DrawStudioBackdrop(drawing, scene.Backdrop, bounds)) { return; }
         if (scene.Backdrop == ThemeBackdrop.Dusk)
         {
@@ -123,9 +125,12 @@ internal sealed partial class ScenePainter
     private void DrawElement(DrawingContext drawing, RenderRequest request, ThemeBackdrop backdrop,
         ThemeElement element, BitmapSource? image, int width, int height)
     {
+        if (backdrop == ThemeBackdrop.Workbench && DrawWorkbenchLayer(drawing, request, element, width, height)) { return; }
+        if (backdrop is ThemeBackdrop.Overview or ThemeBackdrop.Workbench && DrawOverviewLayer(drawing, request, element, width, height)) { return; }
         var color = Brush(element.Color);
         switch (element.Kind)
         {
+            case ThemeElementKind.HostTemperature or ThemeElementKind.DeviceTemperature when element.Binding is not null:
             case ThemeElementKind.Quota or ThemeElementKind.Usage or ThemeElementKind.Agent or ThemeElementKind.Tasks
                 or ThemeElementKind.Weather or ThemeElementKind.Sensor or ThemeElementKind.Followers or ThemeElementKind.Video
                 or ThemeElementKind.Build or ThemeElementKind.Custom:
@@ -191,7 +196,10 @@ internal sealed partial class ScenePainter
 
     private static ComponentReading Example(ThemeElementKind kind) => kind switch
     {
-        ThemeElementKind.Quota => new(["5 小时剩余 18% · 17:10 重置", "7 天剩余 62% · 周一 09:00 重置", "今日 640k tokens"], [], false, 18),
+        ThemeElementKind.Quota => new(["", ""], [], false, 18)
+        {
+            QuotaWindows = [new("5h", 18, null, null, null), new("7d", 62, null, null, null)]
+        },
         ThemeElementKind.Agent => new(["待确认", "合并主题分支", "步骤 17 / 24"], [], false),
         ThemeElementKind.Usage => new(["1.28M tokens", "工作 640k · 个人 328k"], [], false),
         ThemeElementKind.Tasks => new(["03 / 06", "16:00 审核合并请求", "17:30 录制演示"], [], false),
@@ -201,6 +209,61 @@ internal sealed partial class ScenePainter
         ThemeElementKind.Build => new(["76%", "打包 · 运行中"], [], false, 76),
         _ => new(["不可用"], [], false)
     };
+
+    private static void DrawQuota(DrawingContext dc, ComponentReading reading, string caption, Brush color,
+        double width, double height, double font)
+    {
+        var windows = reading.QuotaWindows;
+        double pad = Math.Min(width, height) * .085;
+        double span = width - 2 * pad;
+        var now = DateTimeOffset.Now;
+        void Label(string value, double x, double center, double size, double limit, bool right = false, double opacity = 1)
+        {
+            var text = FittedText(value, color, size, limit, opacity < 1 ? FontWeights.Normal : FontWeights.SemiBold);
+            dc.PushOpacity(opacity);
+            dc.DrawText(text, new Point(right ? x - text.Width : x, center - text.Height / 2));
+            dc.Pop();
+        }
+        void Track(double x, double y, double length, double thickness, double fraction)
+        {
+            double radius = thickness / 2;
+            dc.PushOpacity(.18);
+            dc.DrawRoundedRectangle(color, null, new Rect(x, y, length, thickness), radius, radius);
+            dc.Pop();
+            dc.DrawRoundedRectangle(color, null, new Rect(x, y, length * fraction, thickness), radius, radius);
+        }
+        string Reset(QuotaWindow w) => w.ResetAt is not { } time ? "" : time <= now ? "等待更新"
+            : time.LocalDateTime.Date == now.Date ? $"{time.LocalDateTime:HH:mm} 重置" : $"{time.LocalDateTime:MM-dd HH:mm} 重置";
+        if (windows.Length == 1)
+        {
+            var w = windows[0];
+            double size = Math.Min(font, height * .17);
+            Label(caption, pad, height * .17, size, span, opacity: .85);
+            Label(QuotaLabel(w.Period) + "剩余", pad, height * .49, size * .88, span * .53);
+            Label($"{w.RemainingPct:0.##}%", width - pad, height * .44, size * 2.2, span * .43, true);
+            Track(pad, height * .69, span, height * .052, (double)w.RemainingPct!.Value / 100);
+            Label(Reset(w), width - pad, height * .86, size * .62, span, true, .78);
+            return;
+        }
+        int columns = width > height ? 2 : 1;
+        int rows = (windows.Length + columns - 1) / columns;
+        double gap = span * .065;
+        double cell = (span - gap * (columns - 1)) / columns;
+        double row = height * .80 / rows;
+        double unit = Math.Min(font * .61, row * .26);
+        Label(caption, pad, height * .10, Math.Min(font * .83, height * .116), span * .7);
+        Label("剩余额度", width - pad, height * .10, Math.Min(unit, height * .087), span * .26, true, .76);
+        for (int i = 0; i < windows.Length; i++)
+        {
+            var w = windows[i];
+            double x = pad + i % columns * (cell + gap);
+            double y = height * .21 + i / columns * row;
+            Label(QuotaLabel(w.Period), x, y + row * .26, unit, cell * .59);
+            Label($"{w.RemainingPct:0.##}%", x + cell, y + row * .26, unit * 1.26, cell * .38, true);
+            Track(x, y + row * .49, cell, row * .078, (double)w.RemainingPct!.Value / 100);
+            Label(Reset(w), x, y + row * .75, unit * .81, cell, opacity: .75);
+        }
+    }
 
     private void DrawComponent(DrawingContext drawing, ThemeElement element, Brush color, double width, double height, bool example)
     {
@@ -212,6 +275,13 @@ internal sealed partial class ScenePainter
         if (element.Kind == ThemeElementKind.Weather && !tall) { available *= .61; }
         double y = inset + (tall ? height * .055 : 0);
         string caption = element.Binding is { Account.Length: > 0 } key ? key.Account : element.Text;
+        if (element.Binding is { Source: "builtin.bili", Channel: "social.followers" }) { caption = $"UID {caption}"; }
+        if (element.Kind == ThemeElementKind.Quota && reading.QuotaWindows.Length is >= 1 and <= 4
+            && reading.QuotaWindows.Length == reading.Lines.Length && reading.QuotaWindows.All(w => w.RemainingPct.HasValue))
+        {
+            DrawQuota(drawing, reading, caption, color, width, height, element.FontSize);
+            return;
+        }
         if (caption.Length > 0)
         {
             var title = FittedText(caption, color, element.FontSize * .56, available, FontWeights.SemiBold);
@@ -223,12 +293,14 @@ internal sealed partial class ScenePainter
             bool primary = i == 0 && !reading.Stale;
             double emphasis = element.Kind switch
             {
+                ThemeElementKind.Video when !tall => 1.05,
                 ThemeElementKind.Weather or ThemeElementKind.Followers or ThemeElementKind.Video => 1.85,
                 ThemeElementKind.Agent or ThemeElementKind.Tasks => 1.35,
                 _ => 1
             };
             var line = FittedText(reading.Lines[i], color, element.FontSize * (primary ? emphasis : .65), available,
                 primary ? FontWeights.Bold : FontWeights.Normal);
+            if (!primary && y + line.Height > height) { break; }
             drawing.DrawText(line, new Point(inset, y));
             y += line.Height * 1.15;
             if (primary && reading.Progress is { } progress)

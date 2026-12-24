@@ -12,6 +12,18 @@ public sealed class WindowsStartupRegistration(IErrorReporter errorReporter, str
     private readonly object syncRoot = new();
     private readonly Guid owner = Guid.NewGuid();
 
+    // 旧正式版只写入带引号的同目录 Desktop.exe。第三方命令、带参数的值和 Beta 不参与迁移。
+    public static void MigrateDesktopEntry(string executableName)
+    {
+        const string name = "USBDisplayHost";
+        string current = Command(executableName);
+        string legacy = $"\"{Path.Combine(AppContext.BaseDirectory, "UsbDisplayHost.Desktop.exe")}\"";
+        using var key = Registry.CurrentUser.OpenSubKey(RunPath, writable: true);
+        if (key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string value
+            && string.Equals(value, legacy, StringComparison.OrdinalIgnoreCase) && key.GetValueKind(name) == RegistryValueKind.String)
+        { key.SetValue(name, current, RegistryValueKind.String); }
+    }
+
     // 卸载时只移除指向当前应用的自启项。
     public static void RemoveCurrentApplicationEntry(string valueName, string executableName)
     {

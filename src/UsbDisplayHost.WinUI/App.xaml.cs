@@ -20,6 +20,7 @@ namespace UsbDisplayHost.WinUI;
 public partial class App : Application
 {
     internal Core.Themes.ComponentData Components { get; } = new(TimeProvider.System);
+    internal Windows.Components.BuiltInSources Sources { get; }
     internal Windows.Components.LocalDisplayBridge Bridge { get; }
 
     private readonly DiagnosticLog diagnostics;
@@ -34,13 +35,14 @@ public partial class App : Application
     internal App(DiagnosticLog diagnostics, ApplicationDataPaths paths, DispatcherQueue queue, bool uiOnly, string? updatedTo)
     {
         Bridge = new(Components);
+        Sources = new(Components);
         this.diagnostics = diagnostics;
         this.paths = paths;
         this.uiOnly = uiOnly;
         this.updatedTo = updatedTo;
         dispatcher = new WinUiDispatcher(queue);
         UnhandledException += OnUnhandledException;
-        log.Write(uiOnly ? "启动无设备模式" : "启动 USB Display Beta");
+        log.Write(uiOnly ? "启动无设备模式" : $"启动 {Program.ProductName}");
         InitializeComponent();
     }
 
@@ -59,9 +61,19 @@ public partial class App : Application
                 : new WindowsStartupRegistration(diagnostics, Program.ProductId, Program.ExecutableName);
             var settingsService = new ApplicationSettingsService(profiles, startup, diagnostics, () => coordinator.Current);
             var settings = new ApplicationSettingsPageViewModel(settingsService, diagnostics);
+#if BETA_CHANNEL
             string? updateRepository = typeof(App).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
                 .FirstOrDefault(attribute => attribute.Key == "BetaUpdateRepository")?.Value;
             var updateService = GitHubAppUpdateService.ForBeta(paths, diagnostics, !uiOnly, updateRepository);
+#else
+            var updateService = new GitHubAppUpdateService(paths, diagnostics, !uiOnly);
+            if (!uiOnly && updateService.Snapshot.State != UsbDisplayHost.Core.Updates.AppUpdateState.Unavailable)
+            {
+                try { WindowsStartupRegistration.MigrateDesktopEntry(Program.ExecutableName); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                { diagnostics.Report(ex, "StartupMigration"); }
+            }
+#endif
             var updates = new AppUpdateViewModel(updateService, settings, dispatcher, diagnostics, updateService.ReleasePageUrl,
                 updateService.ReleasePageUrl is null ? "当前版本需使用安装包更新。" : null);
             settings.Updates = updates;
@@ -90,7 +102,7 @@ public partial class App : Application
 
             await deviceSettings.InitializeAsync();
             window = new MainWindow(log, workspace, devices, themes, deviceSettings, diagnosticsView, settings, profiles, diagnostics, uiOnly);
-            window.Closed += (_, _) => Bridge.Dispose();
+            window.Closed += (_, _) => { Sources.Dispose(); Bridge.Dispose(); };
             var modeNotice = new ModeSwitchNoticeService(settingsService, window.ConfirmModeSwitchAsync);
             devices.AttachModeSwitchConfirmation(modeNotice.ConfirmAsync);
             lifetime.AttachNotices(new WorkspaceNoticeLifetime(dispatcher, window.ShowNotice, devices, themes, deviceSettings, diagnostics));

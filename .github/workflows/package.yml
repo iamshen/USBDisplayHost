@@ -1,9 +1,9 @@
-name: WinUI 安装包与预发布
+name: WinUI 正式版安装包与发布
 
 on:
   push:
     branches: [main]
-    tags: ['0.*-beta.*']
+    tags: ['v*.*.*']
   workflow_dispatch:
 
 permissions:
@@ -38,10 +38,10 @@ jobs:
         id: version
         run: |
           [xml]$properties = Get-Content src/UsbDisplayHost.WinUI/UsbDisplayHost.WinUI.csproj -Raw
-          $version = [string]$properties.Project.PropertyGroup.Version
-          if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-beta\.[1-9]\d*$') { throw '版本格式无效' }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "$version") {
-            throw "标签必须为 $version，与 src/UsbDisplayHost.WinUI/UsbDisplayHost.WinUI.csproj 一致"
+          $version = [string]$properties.Project.PropertyGroup[0].Version
+          if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw '版本格式无效' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "标签必须为 v$version，与 src/UsbDisplayHost.WinUI/UsbDisplayHost.WinUI.csproj 一致"
           }
           "value=$version" >> $env:GITHUB_OUTPUT
 
@@ -52,7 +52,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: USBDisplayHost-${{ steps.version.outputs.value }}-win-x64
-          path: .artifacts/installers/win-x64-beta/${{ steps.version.outputs.value }}/*
+          path: .artifacts/installers/win-x64/${{ steps.version.outputs.value }}/*
           if-no-files-found: error
           retention-days: 14
 
@@ -63,12 +63,12 @@ jobs:
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $directory = Join-Path $PWD ".artifacts/installers/win-x64-beta/$env:RELEASE_VERSION"
+          $directory = Join-Path $PWD ".artifacts/installers/win-x64/$env:RELEASE_VERSION"
           $files = @(Get-ChildItem -LiteralPath $directory -File | ForEach-Object { $_.FullName })
           # 草稿完整上传后才发布，客户端下载不到一半上传的索引。
-          gh release create $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --verify-tag --draft --prerelease --title "USB Display $env:RELEASE_VERSION" --generate-notes
+          gh release create $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "USB Display $env:RELEASE_VERSION" --notes-file "docs/release/v$env:RELEASE_VERSION.md"
           if ($LASTEXITCODE -ne 0) { throw '创建 Release 草稿失败；已发布版本不可覆盖' }
           gh release upload $env:GITHUB_REF_NAME @files --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw '上传失败，Release 保留为草稿' }
-          gh release edit $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --draft=false --prerelease
+          gh release edit $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --draft=false --latest
           if ($LASTEXITCODE -ne 0) { throw '发布 Release 失败' }

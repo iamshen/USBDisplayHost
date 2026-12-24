@@ -10,7 +10,7 @@ public sealed record ComponentKey(string Source, string Channel, string Account 
         ThemeElementKind.Agent => "agent.status",
         ThemeElementKind.Tasks => "tasks.today",
         ThemeElementKind.Weather => "weather.now",
-        ThemeElementKind.Sensor => "sensor.temp",
+        ThemeElementKind.HostTemperature or ThemeElementKind.DeviceTemperature or ThemeElementKind.Sensor => "sensor.temp",
         ThemeElementKind.Followers => "social.followers",
         ThemeElementKind.Video => "video.views",
         ThemeElementKind.Build => "build.progress",
@@ -41,11 +41,27 @@ public sealed record QuotaWindow(string Period, decimal? RemainingPct, long? Rem
     }
 }
 
+public enum ActivityState { Waiting, Error, Running, Recent }
+public sealed record AgentActivity(string Agent, string Title, ActivityState State, DateTimeOffset At)
+{
+    public ImmutableArray<byte> LocalIcon { get; init; } = [];
+}
+public sealed record HostLoad(double? Gpu, double? VideoMemory, long? DedicatedBytes);
+
 public sealed record ComponentSnapshot(ComponentKey Key, DateTimeOffset ObservedAt, int TtlSeconds,
     ImmutableArray<string> Lines, ImmutableArray<QuotaWindow> Windows, string? Today = null,
-    decimal? Balance = null, string? Currency = null, long? Views = null, bool Disconnected = false, decimal? Progress = null);
+    decimal? Balance = null, string? Currency = null, long? Views = null, bool Disconnected = false, decimal? Progress = null)
+{
+    public ImmutableArray<AgentActivity> Activities { get; init; } = [];
+    public HostLoad? Load { get; init; }
+}
 
-public sealed record ComponentReading(ImmutableArray<string> Lines, ImmutableArray<long> Trend, bool Stale, decimal? Progress = null);
+public sealed record ComponentReading(ImmutableArray<string> Lines, ImmutableArray<long> Trend, bool Stale, decimal? Progress = null)
+{
+    public ImmutableArray<AgentActivity> Activities { get; init; } = [];
+    public HostLoad? Load { get; init; }
+    public ImmutableArray<QuotaWindow> QuotaWindows { get; init; } = [];
+}
 
 public sealed class ComponentData(TimeProvider clock)
 {
@@ -112,6 +128,16 @@ public sealed class ComponentData(TimeProvider clock)
         }
     }
 
+    public void Clear(ComponentKey key)
+    {
+        lock (sync)
+        {
+            latest.Remove(key);
+            retired.Remove(key);
+            Interlocked.Increment(ref version);
+        }
+    }
+
     public void Revoke(string source, string channel)
     {
         lock (sync)
@@ -137,7 +163,12 @@ public sealed class ComponentData(TimeProvider clock)
         {
             if (key is { Channel: "social.followers" or "video.views", Platform: "" })
             { return new(["请在数据源中选择平台"], [], false); }
-            if (key is null || !latest.TryGetValue(key, out var entry) || entry.Value.Disconnected)
+            if (key is null) { return new(["请选择数据源"], [], false); }
+            if (!latest.TryGetValue(key, out var entry) && key.Source.StartsWith("builtin.", StringComparison.Ordinal))
+            { return new(["请在数据源中启用"], [], false); }
+            if (entry.Value is { Disconnected: true, Lines.Length: > 0 } status)
+            { return new(status.Lines, [], false); }
+            if (entry.Value is null || entry.Value.Disconnected)
             { return new(["不可用"], [], false); }
             var data = entry.Value;
             var now = clock.GetUtcNow();
@@ -168,7 +199,13 @@ public sealed class ComponentData(TimeProvider clock)
                     progress = window.RemainingPct ?? (window.Limit is { } limit ? 100m * window.Remaining / limit : null);
                 }
             }
-            return new(lines.ToImmutable(), entry.Trend, stale, stale ? null : progress);
+            return new(lines.ToImmutable(), entry.Trend, stale, stale ? null : progress)
+            {
+                Activities = stale ? [] : data.Activities,
+                Load = stale ? null : data.Load,
+                QuotaWindows = !usageOnly && !stale && key.Channel == "quota.snapshot"
+                    ? [.. data.Windows.Where(w => period is null || period == w.Period)] : []
+            };
         }
     }
 }

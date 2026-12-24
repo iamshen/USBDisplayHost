@@ -4,6 +4,11 @@ on:
   push:
     branches: ['feature/winui3-mole', 'feature/winui3-beta-candidate']
   workflow_dispatch:
+    inputs:
+      version:
+        description: Beta 版本号
+        required: true
+        default: 0.2.1-beta.1
 
 permissions:
   contents: read
@@ -30,8 +35,9 @@ jobs:
           cache-dependency-path: '**/packages.lock.json'
       - name: 构建 Beta 自包含安装包
         env:
+          BETA_VERSION: ${{ inputs.version || '0.2.1-beta.1' }}
           USB_DISPLAY_BETA_UPDATE_REPOSITORY: ${{ vars.USB_DISPLAY_BETA_UPDATE_REPOSITORY }}
-        run: ./build.ps1 -Action Package -BetaUpdateRepository $env:USB_DISPLAY_BETA_UPDATE_REPOSITORY
+        run: ./build.ps1 -Action Package -BetaVersion $env:BETA_VERSION -BetaUpdateRepository $env:USB_DISPLAY_BETA_UPDATE_REPOSITORY
       - name: 保存 Beta 安装包和更新索引
         uses: actions/upload-artifact@v7
         with:

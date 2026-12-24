@@ -1,6 +1,6 @@
 namespace UsbDisplayHost.Core.Themes;
 
-public enum ThemeBackdrop { Obsidian, Amber, AlpineLake, Terminal, Leaves, Jellyfish, Ivory, StarTrails, Solid, ClassicLandscape, Dusk, Ribbons, Vermilion, Paper, Pixels, Rings, Sunflower, Weather, Kitten, Breeze, Orbit, RainLoft, NightTrain, SnowLane, AuroraLake, FireflyBridge, RedMoon, InkRiver, SunsetSea, StarWhale }
+public enum ThemeBackdrop { Obsidian, Amber, AlpineLake, Terminal, Leaves, Jellyfish, Ivory, StarTrails, Solid, ClassicLandscape, Dusk, Ribbons, Vermilion, Paper, Pixels, Rings, Sunflower, Weather, Kitten, Breeze, Orbit, RainLoft, NightTrain, SnowLane, AuroraLake, FireflyBridge, RedMoon, InkRiver, SunsetSea, StarWhale, Overview, Workbench }
 public enum ThemeElementKind { Clock, FlipClock, AnalogClock, CpuUsage, MemoryUsage, HostTemperature, DeviceTemperature, Image, Text, Date, Quota, Agent, Usage, Tasks, Weather, Sensor, Followers, Video, Build, Custom, Calendar }
 
 public sealed record ThemeElement(ThemeElementKind Kind, int X, int Y, int FontSize, RgbColor Color,

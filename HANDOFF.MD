@@ -1,5 +1,19 @@
 # 项目交接要点
 
+## 信息主题采集与渲染
+
+- GPU 显存容量读取 Win32_VideoController.AdapterRAM 时，虚拟显示适配器可能返回 DBNull。先排除空容量，不能确定总量时显示专用用量。通过 Windows 性能计数器和实际画面复核 GPU、显存均有读数。
+- Codex 在 Windows 上持续写入的 rollout 文件，修改时间可能落后于事件时间。多会话动态先查 threads.updated_at，再核对事件时间与结束事件。WorkBuddy 5.13 实测执行时为 working，完成后变为 completed。执行期间 last_activity_at 可能不更新，长任务需核对近期事件。active 包含旧会话，不能直接视作执行中。验证时对照状态和时间，避免记录标题与正文。
+
+- 旋转后的工作概览必须按 SceneCanvas.FromPanel 选择布局和字号。原生 600 × 1600 面板横放时，RenderRequest 仍是 600 × 1600，直接判断宽高会导致编辑预览与发送帧字号不同。核对屏幕页主机画面与主题预览的两栏间距、额度行高和重置时间。
+
+- Open-Meteo 地名搜索对“深圳市、广州市、北京市”实测返回空结果，去掉末尾的“市”后均可查到。只规范化搜索词，保留原绑定键。验证同时覆盖城市未命中、服务端 503 后自动恢复和同一城市手动刷新，避免只验证首次成功。
+
+- Cove 的查询器位于 Go 的 internal/agent，直接在仓库外编译入口会被 Go 拒绝。tools/AgentQuota/build.ps1 将入口复制到固定提交的独立检出目录，在该模块内编译。更新版本时核对 quotaReader 的来源清单、许可证及 WinUI 输出目录的 AgentQuota.exe，编译通过不代表登录查询可用。
+
+- 本机普通权限读 root/wmi 的 MSAcpi_ThermalZoneTemperature 被拒，改用 root/cimv2 的 Win32_PerfFormattedData_Counters_ThermalZoneInformation.HighPrecisionTemperature，按 0.1 K 换算后与系统计数器核对。读数只代表系统温区，不能当作 CPU 或副屏温度。直接动态访问 zone.HighPrecisionTemperature 首次成功、后续报 COM 0x80004005，改用 zone.Properties_.Item("HighPrecisionTemperature").Value 按名称读取。核对时覆盖至少两个 10 秒刷新周期。
+- 视频趋势至少需要两个未过期的连续采样。核对横屏实际离屏帧底部，主值字号过大时，采样有效但剩余高度不足会跳过画线。主题库示例和 JPEG 编码成功都不能证明趋势可见。
+
 ## 工作室配置兼容
 
 - 新配置使用独立的 `*.studio.json`，只改写入路径会让素材清理误判引用。调整版本或文件名时，同时核对 AtomicJsonStorage 的主文件、临时文件与备份选择，ConfigurationCodec 的版本判断，以及 AssetReferenceScanner 对新旧文件和备份的识别。
@@ -40,7 +54,7 @@
 
 ## GitHub Release 更新
 
-- 正式更新源是公开的 `iamshen/USBDisplayHost`，通道 `win-x64`。Beta 用 `-BetaUpdateRepository owner/repository` 指定独立仓库。默认包停用在线检查，使用完整 Setup 覆盖升级。旧正式客户端仅查询最近 10 条 Release，向同仓库累积预发布会挤出旧正式版。vpk 1.2.161 的完整包名包含通道：`USBDisplayHost-<Version>-win-x64-full.nupkg`；不要凭示例省略中间字段。
+- 正式更新源是公开的 `iamshen/USBDisplayHost`，通道 `win-x64`。Beta 用 `-BetaUpdateRepository owner/repository` 指定独立仓库。未指定独立仓库的 Beta 包停用在线检查，使用完整 Setup 覆盖升级。旧正式客户端仅查询最近 10 条 Release，向同仓库累积预发布会挤出旧正式版。vpk 1.2.161 的完整包名包含通道：`USBDisplayHost-<Version>-win-x64-full.nupkg`；不要凭示例省略中间字段。
 - SDK 的 `DownloadUpdatesAsync` 遇到已有文件会直接返回，必须自行复核缓存的大小、SHA-256 和包内身份；待安装记录保存在独立数据目录，恢复及安装前仍需复核。启动保持 `SetAutoApplyOnStartup(false)`。
 - 安装复用退出保存决策；先关闭设备及探测句柄，再启动等待退出的更新器。交接失败只有确认所有者已释放才恢复新建会话；更新重启参数禁止自动切换模式。不能将启动更新器当作更新成功。
 - `main` 推送保存 Actions 产物；与项目版本一致的 `vX.Y.Z` 标签才发布 Release。草稿完整上传后转公开，同版本不覆盖。v0.1.2 已完成无设备下的 GitHub 下载、确认退出、安装重启及 Setup 覆盖安装；签名和实物会话验证仍待完成。见 `docs/verification/upgrade-v0.1.2-2026-10-23.md`。

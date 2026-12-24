@@ -16,6 +16,16 @@ public readonly record struct LayerBox(int X, int Y, int Width, int Height, int 
     public bool Fits() => CanvasWidth is > 0 and <= 8192 && CanvasHeight is > 0 and <= 8192
         && Width > 0 && Height > 0 && X >= 0 && Y >= 0 && X <= CanvasWidth - Width && Y <= CanvasHeight - Height;
 
+    // 三列概览的底板和独立图层共用边界，跨比例时同步映射每条边。
+    public LayerBox OnWorkbench(SceneCanvas target)
+    {
+        double sx = (double)target.Width / CanvasWidth, sy = (double)target.Height / CanvasHeight;
+        int left = Math.Min(target.Width - 1, (int)Math.Round(X * sx));
+        int top = Math.Min(target.Height - 1, (int)Math.Round(Y * sy));
+        return new(left, top, Math.Max(1, (int)Math.Round((X + Width) * sx) - left),
+            Math.Max(1, (int)Math.Round((Y + Height) * sy) - top), target.Width, target.Height);
+    }
+
     public LayerBox On(SceneCanvas target)
     {
         if (CanvasWidth == target.Width && CanvasHeight == target.Height) { return this; }
@@ -31,10 +41,15 @@ public readonly record struct LayerBox(int X, int Y, int Width, int Height, int 
 
 public static class SceneLayout
 {
-    public static LayerBox Bounds(this ThemeElement element, SceneCanvas canvas)
+    public static LayerBox Bounds(this ThemeElement element, SceneCanvas canvas, ThemeBackdrop? backdrop = null)
     {
         var box = canvas.Width > canvas.Height ? element.Landscape : element.Portrait;
-        if (box.HasValue) { return box.Value.On(canvas); }
+        if (box is { } layout)
+        {
+            if (backdrop == ThemeBackdrop.Workbench) { return layout.OnWorkbench(canvas); }
+            if (backdrop == ThemeBackdrop.Overview) { layout = OverviewLayout.Adapt(layout, canvas); }
+            return layout.On(canvas);
+        }
         var size = element.GetSize();
         if (element.Kind == ThemeElementKind.Image)
         {
