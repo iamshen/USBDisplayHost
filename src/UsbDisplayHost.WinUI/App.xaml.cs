@@ -1,4 +1,5 @@
 using System.Reflection;
+using UsbDisplayHost.Core.Themes;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using UsbDisplayHost.Core.Configuration;
@@ -20,6 +21,7 @@ namespace UsbDisplayHost.WinUI;
 public partial class App : Application
 {
     internal Core.Themes.ComponentData Components { get; } = new(TimeProvider.System);
+    internal OverviewSourcePreferences? OverviewPreferences { get; }
     internal Windows.Components.BuiltInSources Sources { get; }
     internal Windows.Components.LocalDisplayBridge Bridge { get; }
 
@@ -36,6 +38,7 @@ public partial class App : Application
     {
         Bridge = new(Components);
         Sources = new(Components);
+        OverviewPreferences = uiOnly ? null : new(paths);
         this.diagnostics = diagnostics;
         this.paths = paths;
         this.uiOnly = uiOnly;
@@ -52,6 +55,19 @@ public partial class App : Application
         ThemeWorkspaceLifetime? lifetime = null;
         try
         {
+            if (OverviewPreferences is { } preferences)
+            {
+                var bindings = Views.ThemePresets.All
+                    .Where(p => p.Content.Backdrop is ThemeBackdrop.Overview or ThemeBackdrop.Workbench)
+                    .SelectMany(p => p.Content.Elements).Select(e => e.Binding).OfType<ComponentKey>();
+                try
+                {
+                    foreach (var key in preferences.Load(bindings)) { Sources.Enable(key); }
+                }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException
+                    or System.IO.InvalidDataException or System.Text.Json.JsonException)
+                { diagnostics.Report(ex, "OverviewSourceRestore"); }
+            }
             var workspace = new WorkspaceViewModel();
             var storage = new StorageCoordinator(paths, diagnostics);
             var profiles = new FileProfileStore(paths, storage, ApplicationSettings.Default with { NavigationLayout = NavigationLayout.Top });

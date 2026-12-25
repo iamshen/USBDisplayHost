@@ -320,7 +320,7 @@ public sealed partial class ThemesPage
             }, keyText
         }};
         var running = new StackPanel { Spacing = 6 };
-        var management = new Expander { Header = "本次已启用的来源", Content = running,
+        var management = new Expander { Header = "已启用的来源", Content = running,
             HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach (var active in sources.Enabled(channel))
         {
@@ -332,9 +332,16 @@ public sealed partial class ThemesPage
                 _ when active.Account.Length > 0 => $"{SourceName(active)} · {active.Account}",
                 _ => SourceName(active)
             };
-            var stop = new Button { Content = $"停用 {name}" };
+            var preferences = ((App)Application.Current).OverviewPreferences;
+            var stop = new Button { Content = preferences?.Contains(active) == true ? $"停用 {name}（自动启用）" : $"停用 {name}" };
             stop.Click += (_, _) =>
             {
+                try { preferences?.Forget(active); }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    message.Text = "无法保存停用设置，请检查数据目录的写入权限后重试。";
+                    return;
+                }
                 sources.Disable(active);
                 running.Children.Remove(stop);
                 management.Visibility = VisibleWhen(running.Children.Count > 0);
