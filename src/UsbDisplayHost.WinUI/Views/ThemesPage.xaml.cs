@@ -502,8 +502,18 @@ public sealed partial class ThemesPage : UserControl
                         PrimaryButtonText = preferences is null ? "启用" : "启用并记住",
                         SecondaryButtonText = preferences is null ? "" : "仅本次", CloseButtonText = "分别设置", DefaultButton = ContentDialogButton.Close
                     };
+                    var explanation = prompt.Content;
+                    prompt.PrimaryButtonClick += (_, args) =>
+                    {
+                        try { preferences?.Remember(bindings); }
+                        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                        {
+                            args.Cancel = true;
+                            prompt.Content = $"{explanation}\n\n无法保存授权，请检查数据目录的写入权限后重试，或选择“仅本次”。";
+                            prompt.PrimaryButtonText = "重试保存";
+                        }
+                    };
                     var choice = await prompt.ShowAsync();
-                    if (choice == ContentDialogResult.Primary) { preferences?.Remember(bindings); }
                     if (choice is ContentDialogResult.Primary or ContentDialogResult.Secondary)
                     { foreach (var key in keys) { sources.Enable(key); } }
                 }
